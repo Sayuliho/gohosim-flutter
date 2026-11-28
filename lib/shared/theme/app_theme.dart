@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 class AppTheme {
   // Palet wondr-inspired untuk GohoSIM
@@ -33,7 +33,7 @@ class AppTheme {
             fontWeight: FontWeight.w600,
           ),
         ),
-        cardTheme: CardThemeData(
+        cardTheme: CardTheme(
           color: bgCard,
           elevation: 3,
           shadowColor: Color(0x1A00B4A8),
