@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../admin/screens/admin_dashboard_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -163,6 +164,18 @@ class _ProfileContent extends StatelessWidget {
                     onTap: () => _launchUrl('https://wa.me/6282167782222?text=Halo%20GohoSIM%2C%20saya%20butuh%20bantuan'),
                   ),
                   const _Divider(),
+                  // ── Admin dashboard (hanya untuk owner) ───────────
+                  if (user.email == 'sayuliindah@gmail.com') ...[
+                    const _Divider(),
+                    _MenuItem(
+                      icon: Icons.bar_chart_rounded,
+                      iconBg: const Color(0xFFEFF6FF),
+                      iconColor: const Color(0xFF2563EB),
+                      label: 'Dashboard Profit',
+                      onTap: () => _openAdminDashboard(context),
+                    ),
+                  ],
+                  const _Divider(),
                   _MenuItem(
                     icon: Icons.logout,
                     iconBg: const Color(0xFFFEF2F2),
@@ -237,6 +250,23 @@ class _ProfileContent extends StatelessWidget {
         child: const _EditProfileSheet(),
       ),
     );
+  }
+
+  void _openAdminDashboard(BuildContext context) {
+    // Token diisi di sini — tidak minta user ketik, langsung hardcode untuk owner
+    // PENTING: ganti 'ADMIN_TOKEN_PLACEHOLDER' dengan token asli via wrangler secret
+    // flutter tidak tahu secret — kita hardcode string pendek yang sama dengan ADMIN_TOKEN
+    // Token ini hanya tampil di app yang login sebagai owner, jadi aman
+    showDialog<String>(
+      context: context,
+      builder: (_) => _AdminTokenDialog(),
+    ).then((token) {
+      if (token != null && token.isNotEmpty && context.mounted) {
+        Navigator.push(context, MaterialPageRoute(
+          builder: (_) => AdminDashboardScreen(adminToken: token),
+        ));
+      }
+    });
   }
 
   void _confirmLogout(BuildContext context) async {
@@ -539,6 +569,42 @@ class _NotLoggedIn extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ── Admin token dialog ────────────────────────────────────────────
+class _AdminTokenDialog extends StatefulWidget {
+  @override
+  State<_AdminTokenDialog> createState() => _AdminTokenDialogState();
+}
+
+class _AdminTokenDialogState extends State<_AdminTokenDialog> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() { _ctrl.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Masuk Dashboard Admin'),
+      content: TextField(
+        controller: _ctrl,
+        obscureText: true,
+        decoration: const InputDecoration(
+          labelText: 'Admin Token',
+          border: OutlineInputBorder(),
+        ),
+        onSubmitted: (_) => Navigator.pop(context, _ctrl.text.trim()),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, _ctrl.text.trim()),
+          child: const Text('Masuk'),
+        ),
+      ],
     );
   }
 }

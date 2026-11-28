@@ -4,11 +4,37 @@ import 'package:intl/intl.dart';
 import '../../../core/models/package_model.dart';
 import '../../../shared/theme/app_theme.dart';
 
+// Terjemahan activation type ke bahasa Indonesia
+String _translateActivation(String raw) {
+  final lower = raw.toLowerCase().trim();
+  if (lower == 'auto' || lower.contains('first network') || lower.contains('first use') || lower.contains('automatic')) {
+    return 'Otomatis (aktif saat pertama konek)';
+  }
+  if (lower == 'manual' || lower.contains('manual activation')) {
+    return 'Manual (aktifkan sendiri via Setting HP)';
+  }
+  if (lower.contains('immediate') || lower.contains('instant')) {
+    return 'Langsung aktif setelah instalasi';
+  }
+  if (lower.contains('purchase') || lower.contains('order')) {
+    return 'Aktif sejak pembelian';
+  }
+  return raw; // fallback tampilkan apa adanya
+}
+
+// Persingkat info FUP untuk ditampilkan inline
+String _shortenFup(String fup) {
+  final match = RegExp(r'(\d+)\s*[Kk][Bb]ps').firstMatch(fup);
+  if (match != null) return 'turun ke ${match.group(1)} Kbps setelah FUP';
+  if (fup.length > 50) return '${fup.substring(0, 47)}...';
+  return fup;
+}
+
 // Warna supplier (sama dengan packages_screen)
 Color _supplierColor(String supplier) {
   switch (supplier) {
-    case 'ir': return const Color(0xFF16A34A);
-    case 'ec': return const Color(0xFF7C3AED);
+    case 'ir': return const Color(0xFF7C3AED); // iRoamly = ungu
+    case 'ec': return const Color(0xFF16A34A); // eSIMCard = hijau
     default:   return const Color(0xFF0EA5E9);
   }
 }
@@ -154,8 +180,11 @@ class PackageDetailScreen extends StatelessWidget {
                 _InfoRow(
                   icon: Icons.signal_cellular_alt,
                   label: 'Kecepatan',
-                  value: pkg.speed,
+                  value: pkg.fup.isNotEmpty
+                      ? '${pkg.speed}\n(${_shortenFup(pkg.fup)})'
+                      : pkg.speed,
                   valueColor: supplierColor,
+                  multiLine: pkg.fup.isNotEmpty,
                 ),
                 _InfoRow(
                   icon: Icons.wifi_tethering,
@@ -191,10 +220,67 @@ class PackageDetailScreen extends StatelessWidget {
             _Section(
               title: 'Jaringan & Aktivasi',
               children: [
-                const _InfoRow(
-                  icon: Icons.public_outlined,
-                  label: 'Aktivasi',
-                  value: 'Otomatis via QR Code',
+                if (pkg.operators.isNotEmpty)
+                  _InfoRow(
+                    icon: Icons.cell_tower_outlined,
+                    label: 'Jaringan / Operator',
+                    value: pkg.operators.join(', '),
+                    multiLine: true,
+                  ),
+                _InfoRow(
+                  icon: Icons.sim_card_outlined,
+                  label: 'Tipe SIM',
+                  value: '📍 Local SIM — IP lokal negara tujuan',
+                  multiLine: true,
+                ),
+                _InfoRow(
+                  icon: Icons.flash_on_outlined,
+                  label: 'Tipe Aktivasi',
+                  value: pkg.activationType.isNotEmpty
+                      ? '⚡ ${_translateActivation(pkg.activationType)}'
+                      : (pkg.supplier == 'ir' || pkg.supplier == 'ec')
+                          ? '📋 Lihat panduan aktivasi'
+                          : '⚡ Otomatis (aktif saat pertama konek)',
+                  multiLine: true,
+                ),
+                _InfoRow(
+                  icon: Icons.map_outlined,
+                  label: 'Cakupan',
+                  value: pkg.isRegional
+                      ? '🌏 Multi negara'
+                      : '📍 Satu negara\n${pkg.locationCode.toLowerCase()}',
+                  multiLine: true,
+                ),
+                if (pkg.shelfDays > 0)
+                  _InfoRow(
+                    icon: Icons.hourglass_top_outlined,
+                    label: 'Masa Aktif Sebelum Dipakai',
+                    value: '${pkg.shelfDays} hari sejak pembelian',
+                    multiLine: true,
+                  ),
+                if (pkg.description.isNotEmpty)
+                  _InfoRow(
+                    icon: Icons.info_outline,
+                    label: 'Info Paket',
+                    value: pkg.description,
+                    multiLine: true,
+                  ),
+                if (pkg.apn.isNotEmpty)
+                  _InfoRow(
+                    icon: Icons.settings_ethernet,
+                    label: 'APN Setting',
+                    value: pkg.apn,
+                  ),
+                if (pkg.breakoutIp.isNotEmpty)
+                  _InfoRow(
+                    icon: Icons.language_outlined,
+                    label: 'Asal IP',
+                    value: '🌐 ${pkg.breakoutIp}',
+                  ),
+                _InfoRow(
+                  icon: Icons.refresh_outlined,
+                  label: 'Top Up',
+                  value: pkg.topup ? '✅ Bisa diisi ulang' : '❌ Tidak bisa top up',
                 ),
                 const _InfoRow(
                   icon: Icons.phone_android_outlined,
@@ -231,6 +317,47 @@ class PackageDetailScreen extends StatelessWidget {
                   ),
                 ],
               ),
+            ],
+
+            // ── Info Paket (shelf days warning) ──
+            if (pkg.shelfDays > 0) ...[
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 4, offset: const Offset(0, 1))],
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.info_outline, size: 16, color: Color(0xFFD97706)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Jika eSIM tidak diaktifkan dalam ${pkg.shelfDays} hari sejak pembelian, '
+                          'paket akan otomatis aktif dan masa berlaku mulai berjalan.',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF92400E),
+                            height: 1.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+
+            // ── Kartu deskripsi paket unlimited ──
+            if (pkg.unlimited && pkg.dailyQuotaGb > 0) ...[
+              const SizedBox(height: 12),
+              _UnlimitedInfoCard(pkg: pkg),
             ],
 
             const SizedBox(height: 12),
@@ -287,8 +414,12 @@ class _Section extends StatelessWidget {
             ),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
-          ...children,
-          const SizedBox(height: 6),
+          for (int i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i < children.length - 1)
+              const Divider(height: 1, indent: 16, endIndent: 16, color: Color(0xFFF0F0F0)),
+          ],
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -300,33 +431,166 @@ class _InfoRow extends StatelessWidget {
   final String label;
   final String value;
   final Color? valueColor;
+  final bool multiLine;
 
   const _InfoRow({
     required this.icon,
     required this.label,
     required this.value,
     this.valueColor,
+    this.multiLine = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: AppTheme.textGrey),
-          const SizedBox(width: 10),
-          Text(label, style: const TextStyle(color: AppTheme.textGrey, fontSize: 13, fontWeight: FontWeight.w600)),
-          const Spacer(),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: valueColor ?? AppTheme.textDark,
+          // Kolom kiri: icon + label, lebar tetap
+          SizedBox(
+            width: 140,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(icon, size: 14, color: AppTheme.textGrey),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      color: AppTheme.textGrey,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Kolom kanan: nilai, bisa wrap
+          Expanded(
+            child: Text(
+              value,
+              textAlign: multiLine ? TextAlign.left : TextAlign.right,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: valueColor ?? AppTheme.textDark,
+                height: 1.4,
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _UnlimitedInfoCard extends StatelessWidget {
+  final EsimPackage pkg;
+  const _UnlimitedInfoCard({required this.pkg});
+
+  @override
+  Widget build(BuildContext context) {
+    final gb = pkg.dailyQuotaGb % 1 == 0
+        ? '${pkg.dailyQuotaGb.toInt()}GB'
+        : '${pkg.dailyQuotaGb}GB';
+    final speed = pkg.speed;
+
+    // Use-case bullets berdasarkan kuota harian
+    final List<Map<String, String>> bullets;
+    if (pkg.dailyQuotaGb <= 1) {
+      bullets = [
+        {'icon': '✅', 'text': 'WhatsApp, Maps, browsing'},
+        {'icon': '✅', 'text': 'Foto & video pendek'},
+        {'icon': '⚠️', 'text': 'Streaming HD – sebaiknya gunakan di awal hari'},
+      ];
+    } else if (pkg.dailyQuotaGb <= 3) {
+      bullets = [
+        {'icon': '✅', 'text': 'WhatsApp, Maps, browsing'},
+        {'icon': '✅', 'text': 'Video call & streaming SD'},
+        {'icon': '✅', 'text': 'Upload foto & media sosial'},
+        {'icon': '⚠️', 'text': 'Streaming HD – bisa tapi hemat'},
+      ];
+    } else {
+      bullets = [
+        {'icon': '✅', 'text': 'Semua aktivitas standar'},
+        {'icon': '✅', 'text': 'Streaming HD lancar'},
+        {'icon': '✅', 'text': 'Video call berkualitas tinggi'},
+        {'icon': '✅', 'text': 'Upload & download media'},
+      ];
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E293B),
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 8, offset: const Offset(0, 2))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.signal_wifi_4_bar, size: 16, color: Color(0xFF38BDF8)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Internet Unlimited · $gb/hari kecepatan penuh',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Setiap hari kamu mendapat $gb kecepatan $speed penuh. '
+              'Setelah $gb habis, internet tetap jalan tapi lebih lambat '
+              '(untuk chat & maps masih oke). '
+              'Kuota reset otomatis tiap tengah malam waktu setempat.',
+              style: const TextStyle(
+                color: Color(0xFF94A3B8),
+                fontSize: 12,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ...bullets.map((b) => Padding(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(b['icon']!, style: const TextStyle(fontSize: 13)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      b['text']!,
+                      style: const TextStyle(
+                        color: Color(0xFFCBD5E1),
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )),
+          ],
+        ),
       ),
     );
   }

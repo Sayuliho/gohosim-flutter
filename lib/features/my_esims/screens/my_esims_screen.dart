@@ -1,7 +1,10 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/models/order_model.dart';
@@ -36,7 +39,10 @@ class _MyEsimsScreenState extends State<MyEsimsScreen> {
     final res = await ApiClient.get('/my-esims', auth: true);
     if (!mounted) return;
     if (res['ok'] == true) {
-      final list = (res['esims'] as List?)?.map((j) => Order.fromJson(j)).toList() ?? [];
+      final list = (res['esims'] as List?)
+          ?.map((j) => Order.fromJson(j))
+          .where((o) => o.status != 'cancelled')
+          .toList() ?? [];
       setState(() { _orders = list; _loading = false; });
     } else {
       setState(() { _error = res['error'] ?? 'Gagal memuat data'; _loading = false; });
@@ -91,6 +97,309 @@ class _MyEsimsScreenState extends State<MyEsimsScreen> {
   }
 }
 
+// ── Detail bottom sheet ───────────────────────────────────────────
+Future<void> _launchEsimInstall(BuildContext context, Order order) async {
+  final carddata = Uri.encodeComponent('LPA:1\$${order.smdpAddress}\$${order.activationCode}');
+  final String urlStr;
+  if (Platform.isIOS) {
+    urlStr = 'https://esimsetup.apple.com/esim_qrcode_provisioning?carddata=$carddata';
+  } else {
+    urlStr = 'https://esimsetup.android.com/esim_qrcode_provisioning?carddata=$carddata';
+  }
+  final uri = Uri.parse(urlStr);
+  if (await canLaunchUrl(uri)) {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } else {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak bisa membuka installer eSIM. Coba scan QR secara manual.')),
+      );
+    }
+  }
+}
+
+void _showEsimDetail(BuildContext context, Order order) {
+  showModalBottomSheet(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _EsimDetailSheet(order: order),
+  );
+}
+
+class _EsimDetailSheet extends StatelessWidget {
+  final Order order;
+  const _EsimDetailSheet({required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    final countryDisplay = order.countryDisplayName;
+    final packageSummary = '${order.dataLabel} / ${order.durationLabel}';
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.85,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      builder: (ctx, controller) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
+          children: [
+            // Handle bar
+            Container(
+              margin: const EdgeInsets.only(top: 12, bottom: 8),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                controller: controller,
+                padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.of(ctx).padding.bottom + 32),
+                children: [
+                  // Header
+                  if (countryDisplay.isNotEmpty)
+                    Text(countryDisplay,
+                        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                  Text(packageSummary,
+                      style: const TextStyle(fontSize: 15, color: AppTheme.textGrey)),
+                  const SizedBox(height: 4),
+                  Text('#${order.orderRef}',
+                      style: const TextStyle(fontSize: 11, color: AppTheme.textGrey, fontFamily: 'monospace')),
+                  const SizedBox(height: 20),
+
+                  // QR Code image
+                  if (order.qrCodeUrl != null) ...[
+                    const Text('Scan QR Code ini untuk install eSIM',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    const SizedBox(height: 12),
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey[200]!),
+                          boxShadow: [
+                            BoxShadow(color: Colors.black.withOpacity(0.06),
+                                blurRadius: 12, offset: const Offset(0, 4)),
+                          ],
+                        ),
+                        child: Image.network(
+                          order.qrCodeUrl!,
+                          width: 220,
+                          height: 220,
+                          fit: BoxFit.contain,
+                          loadingBuilder: (_, child, progress) {
+                            if (progress == null) return child;
+                            return const SizedBox(
+                              width: 220, height: 220,
+                              child: Center(child: CircularProgressIndicator()),
+                            );
+                          },
+                          errorBuilder: (_, __, ___) => const SizedBox(
+                            width: 220, height: 220,
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.qr_code, size: 64, color: AppTheme.textGrey),
+                                  SizedBox(height: 8),
+                                  Text('QR tidak bisa dimuat', style: TextStyle(color: AppTheme.textGrey)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+
+                  // Activation Code
+                  if (order.activationCode != null) ...[
+                    const Text('Activation Code',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[50],
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey[200]!),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              order.activationCode!,
+                              style: const TextStyle(
+                                  fontSize: 11, fontFamily: 'monospace', color: AppTheme.textDark),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.copy, size: 18),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: order.activationCode!));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Activation code disalin'),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // ICCID
+                  if (order.iccid != null) ...[
+                    const Text('ICCID',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[50],
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey[200]!),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              order.iccid!,
+                              style: const TextStyle(
+                                  fontSize: 13, fontFamily: 'monospace', color: AppTheme.textDark),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.copy, size: 18),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: order.iccid!));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('ICCID disalin'),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // No install info
+                  if (order.qrCodeUrl == null && order.activationCode == null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.info_outline, color: Colors.orange),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Info instalasi eSIM belum tersedia. Hubungi support jika sudah lebih dari 5 menit.',
+                              style: TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  // Tombol Pasang eSIM langsung
+                  if (order.activationCode != null && order.smdpAddress != null) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.amber.shade300),
+                      ),
+                      child: const Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'eSIM hanya bisa diinstall 1 kali. Jika sudah diinstall lalu dihapus dari HP, tidak bisa diinstall ulang.',
+                              style: TextStyle(fontSize: 12, color: Colors.orange),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        icon: const Icon(Icons.sim_card_download_outlined, size: 18),
+                        label: const Text('Pasang eSIM di HP Ini'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(double.infinity, 48),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () => _launchEsimInstall(context, order),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Tekan tombol di atas untuk install eSIM langsung tanpa scan QR.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, color: AppTheme.textGrey),
+                    ),
+                  ],
+
+                  // Cara install info
+                  if (order.qrCodeUrl != null || order.activationCode != null) ...[
+                    const Divider(height: 24),
+                    const Text('Cara Install eSIM',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    const SizedBox(height: 8),
+                    const Text(
+                      '1. Buka Pengaturan → Kartu SIM / Seluler\n'
+                      '2. Pilih Tambah eSIM atau Tambah Paket Data\n'
+                      '3. Scan QR Code di atas, atau masukkan kode manual\n'
+                      '4. Ikuti instruksi di layar untuk mengaktifkan',
+                      style: TextStyle(fontSize: 13, color: AppTheme.textGrey, height: 1.6),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Order Card ────────────────────────────────────────────────────
 class _OrderCard extends StatefulWidget {
   final Order order;
   final VoidCallback? onCancelled;
@@ -136,8 +445,6 @@ class _OrderCardState extends State<_OrderCard> {
 
   @override
   Widget build(BuildContext context) {
-    final idr = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
-
     Color statusColor;
     String statusLabel;
     IconData statusIcon;
@@ -169,139 +476,129 @@ class _OrderCardState extends State<_OrderCard> {
         statusIcon = Icons.info_outline;
     }
 
-    // Judul: "Japan" atau "JP" lalu paket ringkas "3GB / 3 Hari"
     final countryDisplay = order.countryDisplayName;
     final packageSummary = '${order.dataLabel} / ${order.durationLabel}';
 
+    // Tap jika ada info eSIM atau status aktif/expired
+    final bool tappable = order.status == 'active' || order.status == 'expired' ||
+        order.qrCodeUrl != null || order.activationCode != null;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header: nama negara + status badge
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (countryDisplay.isNotEmpty) ...[
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: tappable ? () => _showEsimDetail(context, order) : null,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header: nama negara + status badge
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (countryDisplay.isNotEmpty) ...[
+                          Text(
+                            countryDisplay,
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                          ),
+                          const SizedBox(height: 2),
+                        ],
                         Text(
-                          countryDisplay,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                          packageSummary,
+                          style: TextStyle(
+                            fontSize: countryDisplay.isEmpty ? 17 : 14,
+                            fontWeight: countryDisplay.isEmpty ? FontWeight.bold : FontWeight.normal,
+                            color: countryDisplay.isEmpty ? null : AppTheme.textGrey,
+                          ),
                         ),
-                        const SizedBox(height: 2),
                       ],
-                      Text(
-                        packageSummary,
-                        style: TextStyle(
-                          fontSize: countryDisplay.isEmpty ? 17 : 14,
-                          fontWeight: countryDisplay.isEmpty ? FontWeight.bold : FontWeight.normal,
-                          color: countryDisplay.isEmpty ? null : AppTheme.textGrey,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: statusColor.withOpacity(0.3)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(statusIcon, size: 13, color: statusColor),
+                        const SizedBox(width: 4),
+                        Text(statusLabel, style: TextStyle(fontSize: 12, color: statusColor, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Text(
+                    '#${order.orderRef}',
+                    style: const TextStyle(color: AppTheme.textGrey, fontSize: 11, fontFamily: 'monospace'),
+                  ),
+                  const Spacer(),
+                  if (tappable)
+                    const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Lihat Detail', style: TextStyle(fontSize: 11, color: AppTheme.primary)),
+                        SizedBox(width: 2),
+                        Icon(Icons.chevron_right, size: 14, color: AppTheme.primary),
+                      ],
+                    ),
+                ],
+              ),
+
+              // Tombol aksi untuk pending_payment
+              if (order.status == 'pending_payment') ...[
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: () => _resumePayment(context, order),
+                  icon: const Icon(Icons.payment, size: 16),
+                  label: const Text('Bayar Sekarang'),
+                  style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 42)),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: statusColor.withOpacity(0.3)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(statusIcon, size: 13, color: statusColor),
-                      const SizedBox(width: 4),
-                      Text(statusLabel, style: TextStyle(fontSize: 12, color: statusColor, fontWeight: FontWeight.w600)),
-                    ],
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _cancelling ? null : () => _cancelOrder(context),
+                  icon: _cancelling
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.cancel_outlined, size: 16, color: Colors.red),
+                  label: Text(_cancelling ? 'Membatalkan...' : 'Batalkan Order',
+                      style: const TextStyle(color: Colors.red)),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 42),
+                    side: const BorderSide(color: Colors.red),
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '#${order.orderRef}',
-              style: const TextStyle(color: AppTheme.textGrey, fontSize: 11, fontFamily: 'monospace'),
-            ),
 
-            // QR / aktivasi
-            if (order.qrCodeUrl != null || order.activationCode != null) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppTheme.primary.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppTheme.primary.withOpacity(0.2)),
+              // Tombol cancel untuk pending biasa
+              if (order.status == 'pending') ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _cancelling ? null : () => _cancelOrder(context),
+                  icon: _cancelling
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.cancel_outlined, size: 16, color: Colors.red),
+                  label: Text(_cancelling ? 'Membatalkan...' : 'Batalkan Order',
+                      style: const TextStyle(color: Colors.red)),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 42),
+                    side: const BorderSide(color: Colors.red),
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Aktivasi eSIM',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.primary),
-                    ),
-                    const SizedBox(height: 6),
-                    if (order.activationCode != null)
-                      SelectableText(
-                        order.activationCode!,
-                        style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: AppTheme.textDark),
-                      ),
-                    if (order.iccid != null)
-                      Text('ICCID: ${order.iccid}',
-                          style: const TextStyle(fontSize: 11, color: AppTheme.textGrey)),
-                  ],
-                ),
-              ),
+              ],
             ],
-
-            // Tombol aksi untuk pending_payment
-            if (order.status == 'pending_payment') ...[
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: () => _resumePayment(context, order),
-                icon: const Icon(Icons.payment, size: 16),
-                label: const Text('Bayar Sekarang'),
-                style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 42)),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _cancelling ? null : () => _cancelOrder(context),
-                icon: _cancelling
-                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.cancel_outlined, size: 16, color: Colors.red),
-                label: Text(_cancelling ? 'Membatalkan...' : 'Batalkan Order',
-                    style: const TextStyle(color: Colors.red)),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 42),
-                  side: const BorderSide(color: Colors.red),
-                ),
-              ),
-            ],
-
-            // Tombol cancel untuk pending biasa
-            if (order.status == 'pending') ...[
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _cancelling ? null : () => _cancelOrder(context),
-                icon: _cancelling
-                    ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.cancel_outlined, size: 16, color: Colors.red),
-                label: Text(_cancelling ? 'Membatalkan...' : 'Batalkan Order',
-                    style: const TextStyle(color: Colors.red)),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 42),
-                  side: const BorderSide(color: Colors.red),
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -309,7 +606,6 @@ class _OrderCardState extends State<_OrderCard> {
 
   void _resumePayment(BuildContext context, Order order) async {
     if (order.snapToken == null) return;
-    // Ambil fresh snap token dari server (endpoint GET dengan query param)
     final res = await ApiClient.get(
       '/midtrans/resume-payment?order_ref=${order.orderRef}',
       auth: true,
@@ -349,24 +645,6 @@ class _OrderCardState extends State<_OrderCard> {
         SnackBar(content: Text(res['error'] ?? 'Gagal membuka pembayaran')),
       );
     }
-  }
-}
-
-class _DetailItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  const _DetailItem({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: AppTheme.textGrey),
-        const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 13, color: AppTheme.textGrey)),
-      ],
-    );
   }
 }
 

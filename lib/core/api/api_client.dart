@@ -41,6 +41,15 @@ class ApiClient {
     return _parse(res);
   }
 
+  // ── Admin request (pakai ADMIN_TOKEN, bukan user token) ──────────
+  static Future<Map<String, dynamic>> getAdmin(String path, {required String token}) async {
+    final res = await http.get(
+      Uri.parse('$baseUrl$path'),
+      headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+    );
+    return _parse(res);
+  }
+
   static Future<Map<String, String>> _headers(bool auth) async {
     final h = {'Content-Type': 'application/json'};
     if (auth) {

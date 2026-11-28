@@ -4,16 +4,67 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../core/providers/packages_provider.dart';
 import '../../../core/models/package_model.dart';
+import '../../../core/models/bundle_model.dart';
 import '../../../shared/theme/app_theme.dart';
 
 // ── Supplier colors ───────────────────────────────────────────────────────────
 Color _supplierColor(String supplier) {
   switch (supplier) {
-    case 'ir': return const Color(0xFF16A34A);
-    case 'ec': return const Color(0xFF7C3AED);
+    case 'ir': return const Color(0xFF7C3AED); // iRoamly = ungu
+    case 'ec': return const Color(0xFF16A34A); // eSIMCard = hijau
     default:   return const Color(0xFF0EA5E9);
   }
 }
+
+// ── Flag emoji from ISO-2 country code ───────────────────────────────────────
+String _flagEmoji(String code) {
+  if (code.length != 2) return '';
+  const base = 0x1F1E6 - 65; // 'A' = 65
+  return String.fromCharCode(base + code.codeUnitAt(0)) +
+         String.fromCharCode(base + code.codeUnitAt(1));
+}
+
+// ── Country name ID from ISO-2 code ──────────────────────────────────────────
+const _countryNames = <String, String>{
+  'AF': 'Afghanistan', 'AL': 'Albania', 'DZ': 'Aljazair', 'AD': 'Andorra',
+  'AO': 'Angola', 'AR': 'Argentina', 'AM': 'Armenia', 'AU': 'Australia',
+  'AT': 'Austria', 'AZ': 'Azerbaijan', 'BH': 'Bahrain', 'BD': 'Bangladesh',
+  'BY': 'Belarus', 'BE': 'Belgia', 'BZ': 'Belize', 'BJ': 'Benin',
+  'BT': 'Bhutan', 'BO': 'Bolivia', 'BA': 'Bosnia', 'BW': 'Botswana',
+  'BR': 'Brasil', 'BN': 'Brunei', 'BG': 'Bulgaria', 'KH': 'Kamboja',
+  'CM': 'Kamerun', 'CA': 'Kanada', 'CL': 'Chili', 'CN': 'China',
+  'CO': 'Kolombia', 'CG': 'Kongo', 'CR': 'Kosta Rika', 'HR': 'Kroasia',
+  'CY': 'Siprus', 'CZ': 'Ceko', 'DK': 'Denmark', 'EC': 'Ekuador',
+  'EG': 'Mesir', 'SV': 'El Salvador', 'EE': 'Estonia', 'ET': 'Etiopia',
+  'FI': 'Finlandia', 'FR': 'Prancis', 'GE': 'Georgia', 'DE': 'Jerman',
+  'GH': 'Ghana', 'GR': 'Yunani', 'GT': 'Guatemala', 'GN': 'Guinea',
+  'HN': 'Honduras', 'HK': 'Hong Kong', 'HU': 'Hungaria', 'IS': 'Islandia',
+  'IN': 'India', 'ID': 'Indonesia', 'IR': 'Iran', 'IQ': 'Irak',
+  'IE': 'Irlandia', 'IL': 'Israel', 'IT': 'Italia', 'JM': 'Jamaika',
+  'JP': 'Jepang', 'JO': 'Yordania', 'KZ': 'Kazakhstan', 'KE': 'Kenya',
+  'KW': 'Kuwait', 'KG': 'Kirgizstan', 'KR': 'Korea Selatan', 'LA': 'Laos',
+  'LV': 'Latvia', 'LB': 'Lebanon', 'LY': 'Libya', 'LI': 'Liechtenstein',
+  'LT': 'Lithuania', 'LU': 'Luksemburg', 'MO': 'Makau', 'MK': 'Makedonia',
+  'MG': 'Madagaskar', 'MY': 'Malaysia', 'MV': 'Maladewa', 'MT': 'Malta',
+  'MR': 'Mauritania', 'MX': 'Meksiko', 'MD': 'Moldova', 'MC': 'Monako',
+  'MN': 'Mongolia', 'ME': 'Montenegro', 'MA': 'Maroko', 'MZ': 'Mozambik',
+  'MM': 'Myanmar', 'NP': 'Nepal', 'NL': 'Belanda', 'NZ': 'Selandia Baru',
+  'NI': 'Nikaragua', 'NG': 'Nigeria', 'NO': 'Norwegia', 'OM': 'Oman',
+  'PK': 'Pakistan', 'PA': 'Panama', 'PG': 'Papua', 'PY': 'Paraguay',
+  'PE': 'Peru', 'PH': 'Filipina', 'PL': 'Polandia', 'PT': 'Portugal',
+  'PR': 'Puerto Riko', 'QA': 'Qatar', 'RO': 'Rumania', 'RU': 'Rusia',
+  'RW': 'Rwanda', 'SA': 'Arab Saudi', 'SN': 'Senegal', 'RS': 'Serbia',
+  'SL': 'Sierra Leone', 'SG': 'Singapura', 'SK': 'Slovakia', 'SI': 'Slovenia',
+  'SO': 'Somalia', 'ZA': 'Afrika Selatan', 'ES': 'Spanyol', 'LK': 'Sri Lanka',
+  'SD': 'Sudan', 'SE': 'Swedia', 'CH': 'Swiss', 'SY': 'Suriah', 'TW': 'Taiwan',
+  'TJ': 'Tajikistan', 'TZ': 'Tanzania', 'TH': 'Thailand', 'TL': 'Timor Leste',
+  'TG': 'Togo', 'TN': 'Tunisia', 'TR': 'Turki', 'TM': 'Turkmenistan',
+  'UG': 'Uganda', 'UA': 'Ukraina', 'AE': 'Uni Emirat', 'GB': 'Inggris',
+  'US': 'Amerika', 'UY': 'Uruguay', 'UZ': 'Uzbekistan', 'VE': 'Venezuela',
+  'VN': 'Vietnam', 'YE': 'Yaman', 'ZM': 'Zambia', 'ZW': 'Zimbabwe',
+};
+
+String _countryName(String code) => _countryNames[code.toUpperCase()] ?? code;
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 
@@ -61,7 +112,6 @@ class _PackagesScreenState extends State<PackagesScreen> {
   /// Kelompokkan per kuota GB, urutan sesuai _gbOrder lalu Unlimited
   Map<String, List<EsimPackage>> _group(List<EsimPackage> pkgs) {
     final result = <String, List<EsimPackage>>{};
-    // Fixed: urutkan group GB sesuai _gbOrder
     for (final gb in _gbOrder) {
       final items = pkgs
           .where((p) => !p.unlimited && p.dataGb == gb)
@@ -69,7 +119,6 @@ class _PackagesScreenState extends State<PackagesScreen> {
         ..sort((a, b) => a.durationDays.compareTo(b.durationDays));
       if (items.isNotEmpty) result['${gb.toInt()} GB'] = items;
     }
-    // Unlimited
     final unl = pkgs.where((p) => p.unlimited).toList()
       ..sort((a, b) => a.durationDays.compareTo(b.durationDays));
     if (unl.isNotEmpty) result['Unlimited'] = unl;
@@ -87,15 +136,22 @@ class _PackagesScreenState extends State<PackagesScreen> {
   Widget build(BuildContext context) {
     final provider    = context.watch<PackagesProvider>();
     final singlePkgs  = provider.packages;
-    final regionalPkgs = provider.bundles;
+    final bundles     = provider.bundles;
 
-    final displayPkgs = _coverage == 'regional' ? regionalPkgs : singlePkgs;
-    final isLoading   = _coverage == 'regional' ? provider.loadingBundles : provider.loading;
-    final hasError    = _coverage == 'regional' ? provider.bundlesError != null : provider.error != null;
-    final errorMsg    = _coverage == 'regional' ? (provider.bundlesError ?? '') : (provider.error ?? '');
+    final isLoading = _coverage == 'regional' ? provider.loadingBundles : provider.loading;
+    final hasError  = _coverage == 'regional' ? provider.bundlesError != null : provider.error != null;
+    final errorMsg  = _coverage == 'regional' ? (provider.bundlesError ?? '') : (provider.error ?? '');
 
-    final filtered = _filtered(displayPkgs);
-    final grouped  = _group(filtered);
+    // For single coverage
+    final filtered = _coverage == 'single' ? _filtered(singlePkgs) : <EsimPackage>[];
+    final grouped  = _coverage == 'single' ? _group(filtered) : <String, List<EsimPackage>>{};
+
+    // Paket count badge for header (single coverage only)
+    final headerBadgeText = _coverage == 'single' && !isLoading && !hasError
+        ? '${filtered.length} paket'
+        : _coverage == 'regional' && !isLoading && !hasError
+            ? '${bundles.length} area'
+            : null;
 
     return Scaffold(
       backgroundColor: AppTheme.bgLight,
@@ -130,14 +186,14 @@ class _PackagesScreenState extends State<PackagesScreen> {
                         style: const TextStyle(color: Colors.white, fontSize: 16,
                             fontWeight: FontWeight.bold)),
                   ),
-                  if (!isLoading && !hasError)
+                  if (headerBadgeText != null)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: Colors.white.withOpacity(0.2),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text('${filtered.length} paket',
+                      child: Text(headerBadgeText,
                           style: const TextStyle(color: Colors.white, fontSize: 11,
                               fontWeight: FontWeight.w600)),
                     ),
@@ -154,7 +210,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                   ),
                   _TabOpt(
                     label: 'Multi Negara',
-                    count: provider.loadingBundles ? null : _count('all', regionalPkgs),
+                    count: provider.loadingBundles ? null : bundles.length,
                     active: _coverage == 'regional',
                     onTap: () => setState(() { _coverage = 'regional'; _typeFilter = 'all'; }),
                   ),
@@ -189,27 +245,164 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 : hasError
                     ? _ErrorState(message: errorMsg,
                         onRetry: () => provider.fetchPackages(widget.countryCode))
-                    : filtered.isEmpty
-                        ? const _EmptyState()
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
-                            itemCount: grouped.length,
-                            itemBuilder: (_, i) {
-                              final label  = grouped.keys.elementAt(i);
-                              final items  = grouped[label]!;
-                              final isUnl  = label == 'Unlimited';
-                              return _GroupSection(
-                                label: label,
-                                isUnlimited: isUnl,
-                                items: items,
+                    : _coverage == 'regional'
+                        ? bundles.isEmpty
+                            ? const _EmptyState()
+                            : _BundleListView(
+                                bundles: bundles,
                                 idr: _idr,
                                 countryName: widget.countryName,
-                              );
-                            },
-                          ),
+                              )
+                        : filtered.isEmpty
+                            ? const _EmptyState()
+                            : ListView.builder(
+                                padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+                                itemCount: grouped.length,
+                                itemBuilder: (_, i) {
+                                  final label  = grouped.keys.elementAt(i);
+                                  final items  = grouped[label]!;
+                                  final isUnl  = label == 'Unlimited';
+                                  return _GroupSection(
+                                    label: label,
+                                    isUnlimited: isUnl,
+                                    items: items,
+                                    idr: _idr,
+                                    countryName: widget.countryName,
+                                  );
+                                },
+                              ),
           ),
         ],
       ),
+    );
+  }
+}
+
+// ── Bundle list view ──────────────────────────────────────────────────────────
+
+class _BundleListView extends StatelessWidget {
+  final List<Bundle> bundles;
+  final NumberFormat idr;
+  final String countryName;
+
+  const _BundleListView({
+    required this.bundles,
+    required this.idr,
+    required this.countryName,
+  });
+
+  static const _gbOrder = [1.0, 2.0, 3.0, 5.0, 10.0, 20.0, 30.0];
+
+  Map<String, List<EsimPackage>> _groupBundlePkgs(List<EsimPackage> pkgs) {
+    final result = <String, List<EsimPackage>>{};
+    for (final gb in _gbOrder) {
+      final items = pkgs
+          .where((p) => !p.unlimited && p.dataGb == gb)
+          .toList()
+        ..sort((a, b) => a.durationDays.compareTo(b.durationDays));
+      if (items.isNotEmpty) result['${gb % 1 == 0 ? gb.toInt() : gb} GB'] = items;
+    }
+    final unl = pkgs.where((p) => p.unlimited).toList()
+      ..sort((a, b) => a.durationDays.compareTo(b.durationDays));
+    if (unl.isNotEmpty) result['Unlimited'] = unl;
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = <Widget>[];
+
+    for (final bundle in bundles) {
+      final codes = bundle.countryCodes;
+      final names = codes.map(_countryName).toList();
+
+      // Judul bundle: "JEPANG & KOREA SELATAN"
+      final titleText = names.map((n) => n.toUpperCase()).join(' & ');
+
+      // Header banner
+      sections.add(
+        Container(
+          margin: const EdgeInsets.fromLTRB(0, 16, 0, 10),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          decoration: BoxDecoration(
+            color: AppTheme.primary,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.primary.withOpacity(0.35),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Text(
+                titleText,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              // Flag + nama tiap negara (wrap supaya tidak overflow)
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: codes.asMap().entries.map((e) {
+                  final i = e.key;
+                  final code = e.value;
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (i > 0)
+                        const Padding(
+                          padding: EdgeInsets.only(right: 8),
+                          child: Text('·', style: TextStyle(color: Colors.white54)),
+                        ),
+                      Text(_flagEmoji(code), style: const TextStyle(fontSize: 16)),
+                      const SizedBox(width: 4),
+                      Text(
+                        _countryName(code),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // Grouped packages (same style as Negara Ini)
+      final grouped = _groupBundlePkgs(bundle.packages);
+      for (final entry in grouped.entries) {
+        final label = entry.key;
+        final items = entry.value;
+        final isUnl = label == 'Unlimited';
+        sections.add(_GroupSection(
+          label: label,
+          isUnlimited: isUnl,
+          items: items,
+          idr: idr,
+          countryName: countryName,
+        ));
+      }
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 28),
+      children: sections,
     );
   }
 }
@@ -236,7 +429,6 @@ class _GroupSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Badge header GB
         Padding(
           padding: const EdgeInsets.only(bottom: 8, top: 4),
           child: Container(
@@ -263,8 +455,6 @@ class _GroupSection extends StatelessWidget {
             ),
           ),
         ),
-
-        // Card putih berisi semua durasi untuk kuota ini
         Container(
           margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(
@@ -333,12 +523,10 @@ class _DurationRow extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Row(
               children: [
-                // Kiri: durasi + tags
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Durasi — besar dan bold
                       Text(
                         pkg.durationLabel,
                         style: const TextStyle(
@@ -348,7 +536,6 @@ class _DurationRow extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      // Tags: speed + hotspot + daily quota
                       Wrap(
                         spacing: 5,
                         runSpacing: 4,
@@ -376,13 +563,17 @@ class _DurationRow extends StatelessWidget {
                               label: '${pkg.supportedCountries.length} negara',
                               color: const Color(0xFF7C3AED),
                             ),
+                          if (pkg.topup)
+                            const _SmallTag(
+                              icon: Icons.refresh,
+                              label: 'Top Up',
+                              color: Color(0xFF059669),
+                            ),
                         ],
                       ),
                     ],
                   ),
                 ),
-
-                // Kanan: harga + tombol beli
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [

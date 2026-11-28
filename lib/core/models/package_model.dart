@@ -17,6 +17,14 @@ class EsimPackage {
   final List<String> supportedCountries; // ISO codes untuk regional bundles
   final bool isHidden;        // paket admin-only, tidak ditampilkan ke customer
   final String fup;           // Fair Use Policy info (opsional)
+  final bool topup;           // bisa diisi ulang / top-up
+  final List<String> operators; // jaringan/operator yg didukung
+  final String activationType;  // e.g. "auto" / "manual"
+  final int shelfDays;          // masa aktif sebelum dipakai (hari)
+  final String description;     // deskripsi/remark paket dari supplier
+  final String apn;             // APN setting (untuk eSIM Access)
+  final String breakoutIp;      // asal IP / negara breakout (eSIM Access)
+  final int throttleKbps;       // kecepatan setelah FUP (Kbps)
 
   EsimPackage({
     required this.packageCode,
@@ -37,6 +45,14 @@ class EsimPackage {
     this.supportedCountries = const [],
     this.isHidden = false,
     this.fup = '',
+    this.topup = false,
+    this.operators = const [],
+    this.activationType = '',
+    this.shelfDays = 0,
+    this.description = '',
+    this.apn = '',
+    this.breakoutIp = '',
+    this.throttleKbps = 0,
   });
 
   factory EsimPackage.fromJson(Map<String, dynamic> j) {
@@ -52,18 +68,18 @@ class EsimPackage {
     }
 
     // Detect coverage type: multi-country jika ada supported_countries > 1 atau location_code mengandung koma
-    final locCode = (j['location_code'] ?? j['locationCode'] ?? '') as String;
+    final locCode = (j['location_code'] ?? j['locationCode'] ?? j['country_code'] ?? '') as String;
     String coverageType = (j['coverage_type'] ?? j['coverageType'] ?? 'single') as String;
     if (coverageType == 'single' && (countries.length > 1 || locCode.contains(','))) {
       coverageType = 'regional';
     }
 
     return EsimPackage(
-      packageCode: j['package_code'] ?? j['packageCode'] ?? '',
+      packageCode: j['package_code'] ?? j['packageCode'] ?? j['code'] ?? j['slug'] ?? '',
       supplier: j['supplier'] ?? 'ea',
       name: j['name'] ?? '',
       locationCode: locCode,
-      locationName: j['location_name'] ?? j['locationName'] ?? '',
+      locationName: j['location_name'] ?? j['locationName'] ?? j['country_name'] ?? j['country'] ?? '',
       dataGb: unlimited ? 0 : ((j['data_gb'] ?? 0) as num).toDouble(),
       unlimited: unlimited,
       durationDays: (j['duration_days'] ?? j['duration'] ?? 0) as int,
@@ -77,6 +93,14 @@ class EsimPackage {
       supportedCountries: countries,
       isHidden: j['is_hidden'] == true || j['isHidden'] == true,
       fup: (j['fup'] ?? '') as String,
+      topup: j['topup'] == true || j['can_renew'] == true,
+      operators: (j['operators'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      activationType: (j['activation_type'] ?? j['activationType'] ?? '') as String,
+      shelfDays: (j['shelf_days'] ?? j['shelfDays'] ?? j['validity_days'] ?? 0) as int,
+      description: (j['description'] ?? '') as String,
+      apn: (j['apn'] ?? '') as String,
+      breakoutIp: (j['breakout_ip'] ?? j['breakoutIp'] ?? '') as String,
+      throttleKbps: ((j['throttle_kbps'] ?? j['throttleKbps'] ?? 0) as num).toInt(),
     );
   }
 

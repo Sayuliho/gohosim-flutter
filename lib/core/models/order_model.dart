@@ -34,6 +34,7 @@ class Order {
   final String? activationCode;
   final String? iccid;
   final String? esimTranNo;
+  final String? smdpAddress;
   final String? snapToken;
   final DateTime createdAt;
 
@@ -56,6 +57,7 @@ class Order {
     this.activationCode,
     this.iccid,
     this.esimTranNo,
+    this.smdpAddress,
     this.snapToken,
     required this.createdAt,
   });
@@ -75,10 +77,11 @@ class Order {
         priceUsd: ((j['price_usd'] ?? 0) as num).toDouble(),
         totalIdr: j['total_idr'] != null ? (j['total_idr'] as num).toInt() : null,
         status: j['status'] ?? 'pending',
-        qrCodeUrl: j['qr_code_url'],
+        qrCodeUrl: j['qr_url'] ?? j['qr_code_url'],
         activationCode: j['activation_code'],
         iccid: j['iccid'],
         esimTranNo: j['esim_tran_no'],
+        smdpAddress: j['smdp_address'],
         snapToken: j['snap_token'],
         createdAt: j['created_at'] != null
             ? DateTime.tryParse(j['created_at']) ?? DateTime.now()

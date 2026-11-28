@@ -24,6 +24,7 @@ const _countries = [
   {'code': 'TW', 'name': 'Taiwan', 'flag': '🇹🇼'},
   {'code': 'VN', 'name': 'Vietnam', 'flag': '🇻🇳'},
   {'code': 'PH', 'name': 'Filipina', 'flag': '🇵🇭'},
+  {'code': 'ID', 'name': 'Indonesia', 'flag': '🇮🇩'},
   {'code': 'IN', 'name': 'India', 'flag': '🇮🇳'},
   {'code': 'QA', 'name': 'Qatar', 'flag': '🇶🇦'},
   {'code': 'NL', 'name': 'Belanda', 'flag': '🇳🇱'},

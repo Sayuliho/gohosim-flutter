@@ -1,4 +1,4 @@
-﻿# Flutter/Dart
+# Flutter/Dart
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
@@ -18,3 +18,5 @@ ios/Flutter/Flutter.podspec
 
 # VS Code
 .vscode/
+# Widget Preview related
+.widget_preview/
