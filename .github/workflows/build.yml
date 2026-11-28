@@ -1,4 +1,4 @@
-﻿name: Build Flutter APK
+name: Build Flutter APK
 on:
   push:
     branches: [main]
@@ -19,10 +19,13 @@ jobs:
           cache: false
       - name: Get dependencies
         run: flutter pub get
-      - name: Build APK
-        run: flutter build apk --release
+      - name: Generate Flutter build files
+        run: flutter build apk --release || true
+      - name: Build APK directly with Gradle
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
         env:
-          GRADLE_OPTS: "-Xmx4g -XX:MaxMetaspaceSize=512m"
+          FLUTTER_ROOT: ${{ env.FLUTTER_ROOT }}
       - name: Find and upload APK
         run: |
           APK=$(find . -name "app-release.apk" 2>/dev/null | head -1)
