@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../admin/screens/admin_dashboard_screen.dart';
+import '../../chat/chat_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -161,7 +162,10 @@ class _ProfileContent extends StatelessWidget {
                     iconBg: const Color(0xFFF0FDF4),
                     iconColor: const Color(0xFF22C55E),
                     label: 'Hubungi CS',
-                    onTap: () => _launchUrl('https://wa.me/6282167782222?text=Halo%20GohoSIM%2C%20saya%20butuh%20bantuan'),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const ChatScreen()),
+                    ),
                   ),
                   const _Divider(),
                   // ── Admin dashboard (hanya untuk owner) ───────────
