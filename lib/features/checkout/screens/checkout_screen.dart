@@ -27,7 +27,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _promoValid = false;
   int _discount    = 0;
 
+  // ── Varian yang dipilih user (null = default / paket utama) ──
+  PackageVariant? _selectedVariant;
+
   final _idr = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+
+  @override
+  void initState() {
+    super.initState();
+    // Langsung set ke variant default jika ada
+    if (widget.package.hasVariants) {
+      _selectedVariant = widget.package.variants.firstWhere(
+        (v) => v.isDefault,
+        orElse: () => widget.package.variants.first,
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -35,7 +50,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.dispose();
   }
 
-  int get _finalPrice => (widget.package.priceIdr - _discount).clamp(0, widget.package.priceIdr);
+  /// Paket efektif yang akan di-checkout (merge dengan varian jika ada)
+  EsimPackage get _effectivePkg {
+    if (_selectedVariant != null) {
+      return widget.package.withVariant(_selectedVariant!);
+    }
+    return widget.package;
+  }
+
+  int get _finalPrice => (_effectivePkg.priceIdr - _discount).clamp(0, _effectivePkg.priceIdr);
 
   Future<void> _applyPromo() async {
     final code = _promoCtrl.text.trim();
@@ -43,7 +66,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() { _applyingPromo = true; _promoMessage = null; });
 
     // TODO: implement promo code validation endpoint
-    // For now just show "not valid"
     await Future.delayed(const Duration(milliseconds: 500));
     setState(() {
       _applyingPromo = false;
@@ -57,7 +79,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() { _loading = true; _error = null; });
 
     final user = context.read<AuthProvider>().user;
-    final pkg  = widget.package;
+    final pkg  = _effectivePkg;
 
     final res = await ApiClient.post('/midtrans/snap-token', {
       'items': [{
@@ -70,6 +92,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         'duration_days': pkg.durationDays,
         'country_name':  widget.countryName,
         'qty':           1,
+        // kirim info varian ke backend untuk logging
+        if (_selectedVariant != null) ...{
+          'variant_type':  widget.package.variantType,
+          'variant_label': _selectedVariant!.label,
+          'is_premium':    _selectedVariant!.isPremium,
+        },
       }],
       'customer_name':  user?.name ?? '',
       'customer_email': user?.email ?? '',
@@ -122,7 +150,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pkg = widget.package;
+    final pkg = _effectivePkg;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
@@ -181,6 +209,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ],
               ),
             ),
+
+            // ── Variant selection (tampil hanya jika ada varian) ──
+            if (widget.package.hasVariants) ...[
+              const SizedBox(height: 12),
+              _buildVariantSelector(),
+            ],
 
             const SizedBox(height: 12),
 
@@ -333,6 +367,146 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
             const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ── Widget selector varian ─────────────────────────────────────
+  Widget _buildVariantSelector() {
+    final vType = widget.package.variantType;
+    final variants = widget.package.variants;
+
+    // Label section header
+    String sectionTitle;
+    switch (vType) {
+      case 'speed':
+        sectionTitle = 'Pilih Kecepatan';
+        break;
+      case 'operator':
+        sectionTitle = 'Pilih Operator';
+        break;
+      case 'premium':
+        sectionTitle = 'Pilihan Paket';
+        break;
+      default:
+        sectionTitle = 'Pilih Varian';
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 8, offset: const Offset(0, 2))],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            sectionTitle,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: variants.map((v) => _buildVariantChip(v)).toList(),
+          ),
+          // Tampilkan operator list untuk varian yang dipilih (jika speed variant + ada operators)
+          if (_selectedVariant != null && _selectedVariant!.operators.isNotEmpty && vType == 'speed') ...[
+            const SizedBox(height: 10),
+            Text(
+              'Jaringan: ${_selectedVariant!.operators.join(' · ')}',
+              style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+            ),
+          ],
+          // Info premium tier
+          if (_selectedVariant != null && _selectedVariant!.isPremium && _selectedVariant!.premiumNote != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.amber.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.amber.withOpacity(0.4)),
+              ),
+              child: Text(
+                _selectedVariant!.premiumNote!,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF7A5C00)),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVariantChip(PackageVariant v) {
+    final isSelected = _selectedVariant?.code == v.code;
+    final isPremium = v.isPremium;
+
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedVariant = v;
+          // Reset diskon jika variant berubah (harga berbeda)
+          _discount = 0;
+          _promoValid = false;
+          _promoMessage = null;
+          _promoCtrl.clear();
+        });
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? (isPremium ? const Color(0xFFFFF8E1) : AppTheme.primary.withOpacity(0.08))
+              : Colors.grey[50],
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected
+                ? (isPremium ? Colors.amber : AppTheme.primary)
+                : Colors.grey[300]!,
+            width: isSelected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isPremium) ...[
+                  const Text('⭐', style: TextStyle(fontSize: 13)),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  v.label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected
+                        ? (isPremium ? const Color(0xFF7A5C00) : AppTheme.primary)
+                        : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              _idr.format(v.priceIdr),
+              style: TextStyle(
+                fontSize: 12,
+                color: isSelected
+                    ? (isPremium ? const Color(0xFF7A5C00) : AppTheme.primary)
+                    : Colors.grey[600],
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       ),

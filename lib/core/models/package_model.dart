@@ -1,3 +1,48 @@
+// ── Model untuk 1 pilihan varian (speed / operator / premium) ──
+class PackageVariant {
+  final String code;
+  final String label;      // "4G", "4G/5G", "DOCOMO", "KDDI/Softbank", "Standard", "Premium ⭐ (IIJ)"
+  final String? speed;
+  final List<String> operators;
+  final double priceUsd;
+  final int priceIdr;
+  final bool isDefault;
+  final String supplier;
+  final bool isPremium;
+  final String? premiumTier;
+  final String? premiumNote;
+
+  const PackageVariant({
+    required this.code,
+    required this.label,
+    this.speed,
+    this.operators = const [],
+    required this.priceUsd,
+    required this.priceIdr,
+    required this.isDefault,
+    required this.supplier,
+    this.isPremium = false,
+    this.premiumTier,
+    this.premiumNote,
+  });
+
+  factory PackageVariant.fromJson(Map<String, dynamic> j) {
+    return PackageVariant(
+      code:        j['code'] ?? '',
+      label:       j['label'] ?? '',
+      speed:       j['speed'] as String?,
+      operators:   (j['operators'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      priceUsd:    ((j['price_usd'] ?? 0) as num).toDouble(),
+      priceIdr:    ((j['price_idr'] ?? 0) as num).toInt(),
+      isDefault:   j['is_default'] == true,
+      supplier:    j['supplier'] ?? 'ea',
+      isPremium:   j['is_premium'] == true,
+      premiumTier: j['premium_tier'] as String?,
+      premiumNote: j['premium_note'] as String?,
+    );
+  }
+}
+
 class EsimPackage {
   final String packageCode;
   final String supplier;       // 'ea' | 'ir' | 'ec'
@@ -26,6 +71,12 @@ class EsimPackage {
   final String breakoutIp;      // asal IP / negara breakout (eSIM Access)
   final int throttleKbps;       // kecepatan setelah FUP (Kbps)
 
+  // ── Varian paket (speed / operator / premium) ─────────────────
+  // Kosong = tidak ada pilihan, langsung checkout
+  final List<PackageVariant> variants;
+  // 'speed' | 'operator' | 'premium' | null
+  final String? variantType;
+
   EsimPackage({
     required this.packageCode,
     required this.supplier,
@@ -53,6 +104,8 @@ class EsimPackage {
     this.apn = '',
     this.breakoutIp = '',
     this.throttleKbps = 0,
+    this.variants = const [],
+    this.variantType,
   });
 
   factory EsimPackage.fromJson(Map<String, dynamic> j) {
@@ -72,6 +125,17 @@ class EsimPackage {
     String coverageType = (j['coverage_type'] ?? j['coverageType'] ?? 'single') as String;
     if (coverageType == 'single' && (countries.length > 1 || locCode.contains(','))) {
       coverageType = 'regional';
+    }
+
+    // Parse variants[]
+    final List<PackageVariant> variants = [];
+    final rawVariants = j['variants'];
+    if (rawVariants is List) {
+      for (final v in rawVariants) {
+        if (v is Map<String, dynamic>) {
+          variants.add(PackageVariant.fromJson(v));
+        }
+      }
     }
 
     return EsimPackage(
@@ -101,12 +165,49 @@ class EsimPackage {
       apn: (j['apn'] ?? '') as String,
       breakoutIp: (j['breakout_ip'] ?? j['breakoutIp'] ?? '') as String,
       throttleKbps: ((j['throttle_kbps'] ?? j['throttleKbps'] ?? 0) as num).toInt(),
+      variants: variants,
+      variantType: j['variant_type'] as String?,
+    );
+  }
+
+  /// Buat copy EsimPackage dengan data dari varian yang dipilih
+  EsimPackage withVariant(PackageVariant v) {
+    return EsimPackage(
+      packageCode:        v.code,
+      supplier:           v.supplier,
+      name:               name,
+      locationCode:       locationCode,
+      locationName:       locationName,
+      dataGb:             dataGb,
+      unlimited:          unlimited,
+      durationDays:       durationDays,
+      priceUsd:           v.priceUsd,
+      priceIdr:           v.priceIdr,
+      speed:              v.speed ?? speed,
+      hotspot:            hotspot,
+      isPremium:          v.isPremium,
+      dailyQuotaGb:       dailyQuotaGb,
+      coverageType:       coverageType,
+      supportedCountries: supportedCountries,
+      isHidden:           isHidden,
+      fup:                fup,
+      topup:              topup,
+      operators:          v.operators.isNotEmpty ? v.operators : operators,
+      activationType:     activationType,
+      shelfDays:          shelfDays,
+      description:        description,
+      apn:                apn,
+      breakoutIp:         breakoutIp,
+      throttleKbps:       throttleKbps,
+      variants:           variants,
+      variantType:        variantType,
     );
   }
 
   String get dataLabel => unlimited ? 'Unlimited' : '${dataGb % 1 == 0 ? dataGb.toInt() : dataGb} GB';
   String get durationLabel => '$durationDays Hari';
   bool get isRegional => coverageType == 'regional' || supportedCountries.length > 1;
+  bool get hasVariants => variants.length > 1;
 
   /// Filter data GB yang diizinkan
   static final _allowedDataGb = <int>{3, 5, 10, 20, 30};
