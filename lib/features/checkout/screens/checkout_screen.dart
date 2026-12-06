@@ -442,28 +442,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             const SizedBox(height: 12),
             const Divider(height: 1, color: Color(0xFFF0F0F0)),
             const SizedBox(height: 10),
-            // Supplier badge
+            // Top-up badge
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: _variantSupplierColor(_selectedVariant!.supplier).withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: _variantSupplierColor(_selectedVariant!.supplier).withOpacity(0.4),
-                    ),
-                  ),
-                  child: Text(
-                    _variantSupplierLabel(_selectedVariant!.supplier),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: _variantSupplierColor(_selectedVariant!.supplier),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
                 // Top-up badge
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -501,7 +482,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const SizedBox(width: 5),
                   Expanded(
                     child: Text(
-                      'Jaringan: ${_selectedVariant!.operators.join(' · ')}',
+                      'Jaringan: ${_selectedVariant!.operators.toSet().toList().join(' · ')}',
                       style: TextStyle(fontSize: 12, color: Colors.grey[600], height: 1.4),
                     ),
                   ),
