@@ -11,6 +11,7 @@ class PackageVariant {
   final bool isPremium;
   final String? premiumTier;
   final String? premiumNote;
+  final bool canTopup;
 
   const PackageVariant({
     required this.code,
@@ -24,6 +25,7 @@ class PackageVariant {
     this.isPremium = false,
     this.premiumTier,
     this.premiumNote,
+    this.canTopup = false,
   });
 
   factory PackageVariant.fromJson(Map<String, dynamic> j) {
@@ -39,6 +41,7 @@ class PackageVariant {
       isPremium:   j['is_premium'] == true,
       premiumTier: j['premium_tier'] as String?,
       premiumNote: j['premium_note'] as String?,
+      canTopup:    j['can_topup'] == true,
     );
   }
 }

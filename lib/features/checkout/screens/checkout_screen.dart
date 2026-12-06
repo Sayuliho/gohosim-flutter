@@ -373,6 +373,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
+  // Helper: supplier color
+  Color _variantSupplierColor(String supplier) {
+    switch (supplier) {
+      case 'ir': return const Color(0xFF7C3AED); // iRoamly = ungu
+      case 'ec': return const Color(0xFF16A34A); // eSIMCard = hijau
+      default:   return const Color(0xFF0EA5E9); // eSIM Access = biru
+    }
+  }
+
+  String _variantSupplierLabel(String supplier) {
+    switch (supplier) {
+      case 'ir': return 'iRoamly';
+      case 'ec': return 'eSIMCard';
+      default:   return 'eSIM Access';
+    }
+  }
+
   // ── Widget selector varian ─────────────────────────────────────
   Widget _buildVariantSelector() {
     final vType = widget.package.variantType;
@@ -409,18 +426,102 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: variants.map((v) => _buildVariantChip(v)).toList(),
+          // Chips dalam Row supaya bisa sama lebar
+          Row(
+            children: variants.map((v) => Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  right: v == variants.last ? 0 : 8,
+                ),
+                child: _buildVariantChip(v),
+              ),
+            )).toList(),
           ),
-          // Tampilkan operator list untuk varian yang dipilih (jika speed variant + ada operators)
-          if (_selectedVariant != null && _selectedVariant!.operators.isNotEmpty && vType == 'speed') ...[
+          // Info detail varian yang dipilih
+          if (_selectedVariant != null) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1, color: Color(0xFFF0F0F0)),
             const SizedBox(height: 10),
-            Text(
-              'Jaringan: ${_selectedVariant!.operators.join(' · ')}',
-              style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+            // Supplier badge
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: _variantSupplierColor(_selectedVariant!.supplier).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: _variantSupplierColor(_selectedVariant!.supplier).withOpacity(0.4),
+                    ),
+                  ),
+                  child: Text(
+                    _variantSupplierLabel(_selectedVariant!.supplier),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: _variantSupplierColor(_selectedVariant!.supplier),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // Top-up badge
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: _selectedVariant!.canTopup
+                        ? const Color(0xFF059669).withOpacity(0.1)
+                        : Colors.grey.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: _selectedVariant!.canTopup
+                          ? const Color(0xFF059669).withOpacity(0.4)
+                          : Colors.grey.withOpacity(0.3),
+                    ),
+                  ),
+                  child: Text(
+                    _selectedVariant!.canTopup ? '✅ Bisa Top Up' : '❌ Tidak Bisa Top Up',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: _selectedVariant!.canTopup
+                          ? const Color(0xFF059669)
+                          : Colors.grey[600],
+                    ),
+                  ),
+                ),
+              ],
             ),
+            // Jaringan / operator
+            if (_selectedVariant!.operators.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.cell_tower_outlined, size: 13, color: Colors.grey[500]),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      'Jaringan: ${_selectedVariant!.operators.join(' · ')}',
+                      style: TextStyle(fontSize: 12, color: Colors.grey[600], height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            // Speed info
+            if ((_selectedVariant!.speed ?? '').isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(Icons.signal_cellular_alt, size: 13, color: Colors.grey[500]),
+                  const SizedBox(width: 5),
+                  Text(
+                    'Kecepatan: ${_selectedVariant!.speed}',
+                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  ),
+                ],
+              ),
+            ],
           ],
           // Info premium tier
           if (_selectedVariant != null && _selectedVariant!.isPremium && _selectedVariant!.premiumNote != null) ...[
@@ -446,12 +547,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _buildVariantChip(PackageVariant v) {
     final isSelected = _selectedVariant?.code == v.code;
     final isPremium = v.isPremium;
+    final supplierColor = _variantSupplierColor(v.supplier);
+
+    // Warna chip: selected = warna supplier, unselected = abu-abu
+    final chipBorderColor = isSelected
+        ? (isPremium ? Colors.amber : supplierColor)
+        : Colors.grey[300]!;
+    final chipBgColor = isSelected
+        ? (isPremium ? const Color(0xFFFFF8E1) : supplierColor.withOpacity(0.08))
+        : Colors.grey[50]!;
+    final labelColor = isSelected
+        ? (isPremium ? const Color(0xFF7A5C00) : supplierColor)
+        : Colors.black87;
 
     return GestureDetector(
       onTap: () {
         setState(() {
           _selectedVariant = v;
-          // Reset diskon jika variant berubah (harga berbeda)
           _discount = 0;
           _promoValid = false;
           _promoMessage = null;
@@ -460,51 +572,56 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected
-              ? (isPremium ? const Color(0xFFFFF8E1) : AppTheme.primary.withOpacity(0.08))
-              : Colors.grey[50],
+          color: chipBgColor,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected
-                ? (isPremium ? Colors.amber : AppTheme.primary)
-                : Colors.grey[300]!,
-            width: isSelected ? 2 : 1,
-          ),
+          border: Border.all(color: chipBorderColor, width: isSelected ? 2 : 1),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Label (4G / 4G/5G / DOCOMO dll)
             Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (isPremium) ...[
-                  const Text('⭐', style: TextStyle(fontSize: 13)),
-                  const SizedBox(width: 4),
+                  const Text('⭐', style: TextStyle(fontSize: 12)),
+                  const SizedBox(width: 3),
                 ],
-                Text(
-                  v.label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected
-                        ? (isPremium ? const Color(0xFF7A5C00) : AppTheme.primary)
-                        : Colors.black87,
+                Flexible(
+                  child: Text(
+                    v.label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                      color: labelColor,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
+            // Harga
             Text(
               _idr.format(v.priceIdr),
               style: TextStyle(
                 fontSize: 12,
-                color: isSelected
-                    ? (isPremium ? const Color(0xFF7A5C00) : AppTheme.primary)
-                    : Colors.grey[600],
+                color: isSelected ? labelColor : Colors.grey[600],
                 fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 4),
+            // Dot warna supplier (kecil, di bawah harga)
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: supplierColor,
+                shape: BoxShape.circle,
               ),
             ),
           ],
