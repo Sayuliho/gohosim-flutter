@@ -325,10 +325,6 @@ class _EsimDetailSheetState extends State<_EsimDetailSheet> {
                     const SizedBox(height: 16),
                   ],
 
-                  // DEBUG SEMENTARA - hapus setelah fix
-                  Text('DEBUG: supplier=${order.supplier} topupType=${order.supportTopupType} status=${order.status} canTopup=${order.canTopup} isActive=${order.isActive}', style: const TextStyle(fontSize: 10, color: Colors.red)),
-                  const SizedBox(height: 4),
-
                   // Tombol Topup Data
                   if (order.canTopup && order.isActive) ...[
                     Container(
