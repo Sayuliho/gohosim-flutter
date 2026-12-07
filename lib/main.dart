@@ -67,10 +67,16 @@ final _router = GoRouter(
     // Daftar paket per negara
     GoRoute(
       path: '/packages/:code',
-      builder: (_, state) => PackagesScreen(
-        countryCode: state.pathParameters['code']!,
-        countryName: state.uri.queryParameters['name'] ?? state.pathParameters['code']!,
-      ),
+      builder: (_, state) {
+        final extra = state.extra as Map<String, dynamic>?;
+        return PackagesScreen(
+          countryCode: state.pathParameters['code']!,
+          countryName: state.uri.queryParameters['name'] ?? state.pathParameters['code']!,
+          topupMode: extra?['topupMode'] == true,
+          topupOrderRef: extra?['topupOrderRef'] as String?,
+          topupSupplier: extra?['topupSupplier'] as String?,
+        );
+      },
     ),
 
     // Package detail — tidak perlu login

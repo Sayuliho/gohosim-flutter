@@ -6,6 +6,7 @@ import '../../../core/providers/packages_provider.dart';
 import '../../../core/models/package_model.dart';
 import '../../../core/models/bundle_model.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../core/api/api_client.dart';
 
 // ── Supplier colors ───────────────────────────────────────────────────────────
 Color _supplierColor(String supplier) {
@@ -72,12 +73,19 @@ class PackagesScreen extends StatefulWidget {
   final String countryCode;
   final String countryName;
   final String? countryFlag;
+  // Topup mode: jika true, tampilkan hanya paket yang bisa topup dan tombol checkout = topup
+  final bool topupMode;
+  final String? topupOrderRef;
+  final String? topupSupplier;
 
   const PackagesScreen({
     super.key,
     required this.countryCode,
     required this.countryName,
     this.countryFlag,
+    this.topupMode = false,
+    this.topupOrderRef,
+    this.topupSupplier,
   });
 
   @override
@@ -104,6 +112,13 @@ class _PackagesScreenState extends State<PackagesScreen> {
   /// Filter + urutkan paket
   List<EsimPackage> _filtered(List<EsimPackage> pkgs) {
     var list = pkgs.where((p) => p.isVisible).toList();
+    // Di topup mode, hanya tampilkan paket yang bisa topup dan supplier cocok
+    if (widget.topupMode) {
+      list = list.where((p) => p.topup).toList();
+      if (widget.topupSupplier != null) {
+        list = list.where((p) => p.supplier == widget.topupSupplier).toList();
+      }
+    }
     if (_typeFilter == 'fixed')     list = list.where((p) => !p.unlimited).toList();
     if (_typeFilter == 'unlimited') list = list.where((p) => p.unlimited).toList();
     return list;
@@ -200,21 +215,22 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 ]),
                 const SizedBox(height: 12),
 
-                // Coverage tab
-                _CompactTab(options: [
-                  _TabOpt(
-                    label: 'Negara Ini',
-                    count: provider.loading ? null : _count('all', singlePkgs),
-                    active: _coverage == 'single',
-                    onTap: () => setState(() { _coverage = 'single'; _typeFilter = 'all'; }),
-                  ),
-                  _TabOpt(
-                    label: 'Multi Negara',
-                    count: provider.loadingBundles ? null : bundles.length,
-                    active: _coverage == 'regional',
-                    onTap: () => setState(() { _coverage = 'regional'; _typeFilter = 'all'; }),
-                  ),
-                ]),
+                // Coverage tab (sembunyikan di topup mode — hanya Negara Ini)
+                if (!widget.topupMode)
+                  _CompactTab(options: [
+                    _TabOpt(
+                      label: 'Negara Ini',
+                      count: provider.loading ? null : _count('all', singlePkgs),
+                      active: _coverage == 'single',
+                      onTap: () => setState(() { _coverage = 'single'; _typeFilter = 'all'; }),
+                    ),
+                    _TabOpt(
+                      label: 'Multi Negara',
+                      count: provider.loadingBundles ? null : bundles.length,
+                      active: _coverage == 'regional',
+                      onTap: () => setState(() { _coverage = 'regional'; _typeFilter = 'all'; }),
+                    ),
+                  ]),
 
                 // Type filter (hanya untuk single)
                 if (_coverage == 'single') ...[
@@ -237,6 +253,31 @@ class _PackagesScreenState extends State<PackagesScreen> {
               ],
             ),
           ),
+
+          // ── Banner topup mode ────────────────────────────────────
+          if (widget.topupMode)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF059669).withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFF059669).withOpacity(0.4)),
+              ),
+              child: Row(
+                children: const [
+                  Icon(Icons.info_outline, size: 16, color: Color(0xFF059669)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Mode Topup — pilih paket untuk menambah data ke eSIM aktif. Tidak perlu scan QR code baru.',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF059669)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
           // ── List ─────────────────────────────────────────────────
           Expanded(
@@ -268,6 +309,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
                                     items: items,
                                     idr: _idr,
                                     countryName: widget.countryName,
+                                    topupMode: widget.topupMode,
+                                    topupOrderRef: widget.topupOrderRef,
                                   );
                                 },
                               ),
@@ -415,6 +458,8 @@ class _GroupSection extends StatelessWidget {
   final List<EsimPackage> items;
   final NumberFormat idr;
   final String countryName;
+  final bool topupMode;
+  final String? topupOrderRef;
 
   const _GroupSection({
     required this.label,
@@ -422,6 +467,8 @@ class _GroupSection extends StatelessWidget {
     required this.items,
     required this.idr,
     required this.countryName,
+    this.topupMode = false,
+    this.topupOrderRef,
   });
 
   @override
@@ -480,6 +527,8 @@ class _GroupSection extends StatelessWidget {
                 idr: idr,
                 isLast: isLast,
                 countryName: countryName,
+                topupMode: topupMode,
+                topupOrderRef: topupOrderRef,
               );
             }).toList(),
           ),
@@ -496,13 +545,85 @@ class _DurationRow extends StatelessWidget {
   final NumberFormat idr;
   final bool isLast;
   final String countryName;
+  final bool topupMode;
+  final String? topupOrderRef;
 
   const _DurationRow({
     required this.pkg,
     required this.idr,
     required this.isLast,
     required this.countryName,
+    this.topupMode = false,
+    this.topupOrderRef,
   });
+
+  Future<void> _doTopup(BuildContext context) async {
+    if (topupOrderRef == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    // Loading dialog
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Text('Memproses topup...'),
+          ],
+        ),
+      ),
+    );
+    try {
+      final res = await ApiClient.post(
+        '/esim/$topupOrderRef/topup',
+        {'package_code': pkg.packageCode},
+        auth: true,
+      );
+      if (context.mounted) Navigator.of(context).pop(); // tutup loading
+      final ok = res['ok'] == true;
+      if (!ok) {
+        final errMsg = res['error']?.toString() ?? 'Topup gagal';
+        if (context.mounted) {
+          messenger.showSnackBar(
+            SnackBar(content: Text(errMsg), backgroundColor: Colors.red),
+          );
+        }
+        return;
+      }
+      if (context.mounted) {
+        showDialog(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: const Text('Topup Berhasil'),
+            content: Text(
+              'Topup data ${pkg.durationLabel} berhasil diproses.\n'
+              'Data akan aktif dalam beberapa saat.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  context.pop(); // kembali ke halaman eSIM
+                },
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) Navigator.of(context).pop(); // tutup loading
+      if (context.mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Topup gagal: ${e.toString()}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -589,12 +710,14 @@ class _DurationRow extends StatelessWidget {
                     SizedBox(
                       height: 32,
                       child: ElevatedButton(
-                        onPressed: () => context.push('/checkout', extra: {
-                          'package': pkg,
-                          'countryName': countryName,
-                        }),
+                        onPressed: topupMode
+                            ? () => _doTopup(context)
+                            : () => context.push('/checkout', extra: {
+                                  'package': pkg,
+                                  'countryName': countryName,
+                                }),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.cta,
+                          backgroundColor: topupMode ? const Color(0xFF059669) : AppTheme.cta,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           minimumSize: Size.zero,
@@ -602,8 +725,10 @@ class _DurationRow extends StatelessWidget {
                               borderRadius: BorderRadius.circular(16)),
                           elevation: 0,
                         ),
-                        child: const Text('Beli',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        child: Text(
+                          topupMode ? 'Topup' : 'Beli',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                   ],

@@ -37,6 +37,7 @@ class Order {
   final String? smdpAddress;
   final String? snapToken;
   final DateTime createdAt;
+  final int supportTopupType; // 0=tidak ada, 1=tidak bisa, 2=bisa topup, 3=topup+period
 
   Order({
     required this.orderRef,
@@ -60,6 +61,7 @@ class Order {
     this.smdpAddress,
     this.snapToken,
     required this.createdAt,
+    this.supportTopupType = 0,
   });
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
@@ -86,7 +88,10 @@ class Order {
         createdAt: j['created_at'] != null
             ? DateTime.tryParse(j['created_at']) ?? DateTime.now()
             : DateTime.now(),
+        supportTopupType: (j['support_topup_type'] ?? 0) as int,
       );
+
+  bool get canTopup => ['ea', 'ir'].contains(supplier) && supportTopupType >= 2;
 
   /// Human-readable country name, e.g. "Japan", "Singapore"
   /// Returns empty string if country code is unknown/empty.

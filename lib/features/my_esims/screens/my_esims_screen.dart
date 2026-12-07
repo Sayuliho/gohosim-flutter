@@ -128,9 +128,30 @@ void _showEsimDetail(BuildContext context, Order order) {
   );
 }
 
-class _EsimDetailSheet extends StatelessWidget {
+class _EsimDetailSheet extends StatefulWidget {
   final Order order;
   const _EsimDetailSheet({required this.order});
+
+  @override
+  State<_EsimDetailSheet> createState() => _EsimDetailSheetState();
+}
+
+class _EsimDetailSheetState extends State<_EsimDetailSheet> {
+  Order get order => widget.order;
+
+  void _openTopup(BuildContext context) {
+    Navigator.pop(context);
+    // Navigasi langsung ke daftar paket negara yang sama, mode topup
+    final countryName = order.countryDisplayName.isNotEmpty ? order.countryDisplayName : order.country;
+    context.push(
+      '/packages/${order.country}?name=${Uri.encodeComponent(countryName)}',
+      extra: {
+        'topupMode': true,
+        'topupOrderRef': order.orderRef,
+        'topupSupplier': order.supplier,
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -299,6 +320,46 @@ class _EsimDetailSheet extends StatelessWidget {
                             },
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  // Tombol Topup Data
+                  if (order.canTopup && order.isActive) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0F2FE),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFF0EA5E9).withOpacity(0.3)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.add_circle_outline, color: Color(0xFF0EA5E9), size: 18),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Paket ini mendukung topup data. Kamu bisa tambah kuota tanpa install ulang eSIM.',
+                              style: TextStyle(fontSize: 12, color: Color(0xFF0369A1)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        icon: const Icon(Icons.data_usage, size: 18),
+                        label: const Text('Topup Data'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0EA5E9),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(double.infinity, 48),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        onPressed: () => _openTopup(context),
                       ),
                     ),
                     const SizedBox(height: 16),
