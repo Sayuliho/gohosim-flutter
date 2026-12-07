@@ -83,15 +83,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     final res = await ApiClient.post('/midtrans/snap-token', {
       'items': [{
-        'package_code':  pkg.packageCode,
-        'supplier':      pkg.supplier,
-        'country':       pkg.locationCode,
-        'price_idr':     pkg.priceIdr,
-        'price_usd':     pkg.priceUsd,
-        'data_gb':       pkg.dataGb,
-        'duration_days': pkg.durationDays,
-        'country_name':  widget.countryName,
-        'qty':           1,
+        'package_code':       pkg.packageCode,
+        'supplier':           pkg.supplier,
+        'country':            pkg.locationCode,
+        'price_idr':          pkg.priceIdr,
+        'price_usd':          pkg.priceUsd,
+        'data_gb':            pkg.dataGb,
+        'duration_days':      pkg.durationDays,
+        'country_name':       widget.countryName,
+        'qty':                1,
+        'support_topup_type': pkg.topup ? 2 : 0,
         // kirim info varian ke backend untuk logging
         if (_selectedVariant != null) ...{
           'variant_type':  widget.package.variantType,
