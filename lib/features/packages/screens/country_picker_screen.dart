@@ -35,8 +35,19 @@ const _countries = [
 class CountryPickerScreen extends StatefulWidget {
   final String? preselectedCode;
   final String? preselectedName;
+  // Mode topup: pilih negara bebas, paket dibatasi supplier yang sama dengan eSIM lama
+  final bool topupMode;
+  final String? topupOrderRef;
+  final String? topupSupplier;
 
-  const CountryPickerScreen({super.key, this.preselectedCode, this.preselectedName});
+  const CountryPickerScreen({
+    super.key,
+    this.preselectedCode,
+    this.preselectedName,
+    this.topupMode = false,
+    this.topupOrderRef,
+    this.topupSupplier,
+  });
 
   @override
   State<CountryPickerScreen> createState() => _CountryPickerScreenState();
@@ -77,7 +88,7 @@ class _CountryPickerScreenState extends State<CountryPickerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Pilih Negara')),
+      appBar: AppBar(title: Text(widget.topupMode ? 'Pilih Negara Topup' : 'Pilih Negara')),
       body: Column(
         children: [
           Padding(
@@ -101,6 +112,13 @@ class _CountryPickerScreenState extends State<CountryPickerScreen> {
                   subtitle: Text(c['code']!, style: const TextStyle(color: AppTheme.textGrey, fontSize: 12)),
                   onTap: () => context.push(
                     '/packages/${c['code']}?name=${Uri.encodeComponent(c['name']!)}',
+                    extra: widget.topupMode
+                        ? {
+                            'topupMode': true,
+                            'topupOrderRef': widget.topupOrderRef,
+                            'topupSupplier': widget.topupSupplier,
+                          }
+                        : null,
                   ),
                 );
               },

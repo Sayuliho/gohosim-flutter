@@ -141,10 +141,9 @@ class _EsimDetailSheetState extends State<_EsimDetailSheet> {
 
   void _openTopup(BuildContext context) {
     Navigator.pop(context);
-    // Navigasi langsung ke daftar paket negara yang sama, mode topup
-    final countryName = order.countryDisplayName.isNotEmpty ? order.countryDisplayName : order.country;
+    // Buka pilihan negara (bebas), mode topup — paket dibatasi supplier yang sama
     context.push(
-      '/packages/${order.country}?name=${Uri.encodeComponent(countryName)}',
+      '/packages',
       extra: {
         'topupMode': true,
         'topupOrderRef': order.orderRef,

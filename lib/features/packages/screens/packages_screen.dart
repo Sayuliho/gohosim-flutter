@@ -112,12 +112,28 @@ class _PackagesScreenState extends State<PackagesScreen> {
   /// Filter + urutkan paket
   List<EsimPackage> _filtered(List<EsimPackage> pkgs) {
     var list = pkgs.where((p) => p.isVisible).toList();
-    // Di topup mode, hanya tampilkan paket yang bisa topup dan supplier cocok
+    // Di topup mode: info topup + kode paket ada di variants[] (can_topup, supplier, code),
+    // sama seperti checkout. Ambil varian yang bisa topup & supplier-nya sama dengan eSIM lama,
+    // lalu pakai kode + harga varian itu.
     if (widget.topupMode) {
-      list = list.where((p) => p.topup).toList();
-      if (widget.topupSupplier != null) {
-        list = list.where((p) => p.supplier == widget.topupSupplier).toList();
+      final sup = widget.topupSupplier;
+      final result = <EsimPackage>[];
+      for (final p in list) {
+        if (p.variants.isNotEmpty) {
+          final cands = p.variants
+              .where((v) => v.canTopup && (sup == null || v.supplier == sup))
+              .toList();
+          if (cands.isEmpty) continue;
+          final v = cands.firstWhere(
+            (c) => c.isDefault,
+            orElse: () => (cands..sort((a, b) => a.priceIdr.compareTo(b.priceIdr))).first,
+          );
+          result.add(p.withVariant(v));
+        } else if (p.topup && p.packageCode.isNotEmpty && (sup == null || p.supplier == sup)) {
+          result.add(p);
+        }
       }
+      list = result;
     }
     if (_typeFilter == 'fixed')     list = list.where((p) => !p.unlimited).toList();
     if (_typeFilter == 'unlimited') list = list.where((p) => p.unlimited).toList();
@@ -560,6 +576,12 @@ class _DurationRow extends StatelessWidget {
   Future<void> _doTopup(BuildContext context) async {
     if (topupOrderRef == null) return;
     final messenger = ScaffoldMessenger.of(context);
+    if (pkg.packageCode.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Kode paket tidak ditemukan'), backgroundColor: Colors.red),
+      );
+      return;
+    }
     // Loading dialog
     showDialog(
       context: context,

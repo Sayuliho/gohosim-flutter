@@ -58,10 +58,16 @@ final _router = GoRouter(
     // Pilih negara (opsional: preselect dari query param)
     GoRoute(
       path: '/packages',
-      builder: (_, state) => CountryPickerScreen(
-        preselectedCode: state.uri.queryParameters['country'],
-        preselectedName: state.uri.queryParameters['name'],
-      ),
+      builder: (_, state) {
+        final extra = state.extra as Map<String, dynamic>?;
+        return CountryPickerScreen(
+          preselectedCode: state.uri.queryParameters['country'],
+          preselectedName: state.uri.queryParameters['name'],
+          topupMode: extra?['topupMode'] == true,
+          topupOrderRef: extra?['topupOrderRef'] as String?,
+          topupSupplier: extra?['topupSupplier'] as String?,
+        );
+      },
     ),
 
     // Daftar paket per negara
