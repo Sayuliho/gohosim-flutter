@@ -11,9 +11,6 @@ import '../../../core/models/order_model.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../shared/theme/app_theme.dart';
 
-// Topup ditutup sementara (belum ada alur pembayaran). Ubah ke true untuk menyalakan lagi.
-const bool kTopupEnabled = false;
-
 class MyEsimsScreen extends StatefulWidget {
   const MyEsimsScreen({super.key});
 

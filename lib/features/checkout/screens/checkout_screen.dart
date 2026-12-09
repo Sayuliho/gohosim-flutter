@@ -444,6 +444,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             const Divider(height: 1, color: Color(0xFFF0F0F0)),
             const SizedBox(height: 10),
             // Top-up badge
+            if (kTopupEnabled)
             Row(
               children: [
                 // Top-up badge

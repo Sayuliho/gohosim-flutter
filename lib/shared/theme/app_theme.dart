@@ -77,3 +77,6 @@ class AppTheme {
         fontFamily: 'Roboto',
       );
 }
+
+// Topup ditutup sementara (belum ada alur pembayaran). Ubah ke true untuk menyalakan lagi.
+const bool kTopupEnabled = false;

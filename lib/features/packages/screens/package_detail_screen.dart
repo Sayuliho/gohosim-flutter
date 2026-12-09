@@ -277,6 +277,7 @@ class PackageDetailScreen extends StatelessWidget {
                     label: 'Asal IP',
                     value: '🌐 ${pkg.breakoutIp}',
                   ),
+                if (kTopupEnabled)
                 _InfoRow(
                   icon: Icons.refresh_outlined,
                   label: 'Top Up',
