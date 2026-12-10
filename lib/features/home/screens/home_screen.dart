@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import '../../../core/api/api_client.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/flag_view.dart';
 
@@ -149,13 +151,7 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 12),
 
             // Country list dengan harga
-            _CountryCard(flag: '🇯🇵', name: 'Jepang', countryCode: 'JP', packageCount: '182 paket', startPrice: 'Rp 12.600'),
-            _CountryCard(flag: '🇰🇷', name: 'Korea Selatan', countryCode: 'KR', packageCount: '113 paket', startPrice: 'Rp 10.300'),
-            _CountryCard(flag: '🇲🇾', name: 'Malaysia', countryCode: 'MY', packageCount: '96 paket', startPrice: 'Rp 8.500'),
-            _CountryCard(flag: '🇸🇬', name: 'Singapura', countryCode: 'SG', packageCount: '84 paket', startPrice: 'Rp 9.200'),
-            _CountryCard(flag: '🇹🇭', name: 'Thailand', countryCode: 'TH', packageCount: '78 paket', startPrice: 'Rp 7.800'),
-            _CountryCard(flag: '🇸🇦', name: 'Arab Saudi', countryCode: 'SA', packageCount: '45 paket', startPrice: 'Rp 15.000'),
-            _CountryCard(flag: '🇹🇷', name: 'Turki', countryCode: 'TR', packageCount: '52 paket', startPrice: 'Rp 11.500'),
+            const _PopularCountries(),
 
             // Lihat semua
             Padding(
@@ -400,15 +396,15 @@ class _CountryCard extends StatelessWidget {
   final String flag;
   final String name;
   final String countryCode;
-  final String packageCount;
-  final String startPrice;
+  final String? packageCount;
+  final String? startPrice;
 
   const _CountryCard({
     required this.flag,
     required this.name,
     required this.countryCode,
-    required this.packageCount,
-    required this.startPrice,
+    this.packageCount,
+    this.startPrice,
   });
 
   @override
@@ -458,40 +454,112 @@ class _CountryCard extends StatelessWidget {
                       color: AppTheme.textDark,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  if (packageCount != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      packageCount!,
+                      style: const TextStyle(
+                        color: AppTheme.primary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (startPrice != null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Text(
+                    'mulai',
+                    style: TextStyle(color: AppTheme.textGrey, fontSize: 11),
+                  ),
                   Text(
-                    packageCount,
+                    startPrice!,
                     style: const TextStyle(
                       color: AppTheme.primary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
                     ),
                   ),
                 ],
               ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const Text(
-                  'mulai',
-                  style: TextStyle(color: AppTheme.textGrey, fontSize: 11),
-                ),
-                Text(
-                  startPrice,
-                  style: const TextStyle(
-                    color: AppTheme.primary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                  ),
-                ),
-              ],
-            ),
             const SizedBox(width: 8),
             const Icon(Icons.chevron_right, color: AppTheme.textGrey, size: 20),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Destinasi populer: jumlah paket dan harga "mulai" diambil dari server (angka asli, bukan tulisan tangan).
+/// Selama data belum ada / gagal dimuat, kartu tampil tanpa angka.
+class _PopularCountries extends StatefulWidget {
+  const _PopularCountries();
+
+  @override
+  State<_PopularCountries> createState() => _PopularCountriesState();
+}
+
+class _PopularCountriesState extends State<_PopularCountries> {
+  static const _list = <List<String>>[
+    ['JP', 'Jepang', '🇯🇵'],
+    ['KR', 'Korea Selatan', '🇰🇷'],
+    ['MY', 'Malaysia', '🇲🇾'],
+    ['SG', 'Singapura', '🇸🇬'],
+    ['TH', 'Thailand', '🇹🇭'],
+    ['SA', 'Arab Saudi', '🇸🇦'],
+    ['TR', 'Turki', '🇹🇷'],
+  ];
+
+  final _idr = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+  Map<String, dynamic> _stats = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final codes = _list.map((e) => e[0]).join(',');
+      final res = await ApiClient.get('/packages/popular?countries=$codes');
+      if (!mounted) return;
+      if (res['ok'] == true && res['countries'] is Map) {
+        setState(() => _stats = Map<String, dynamic>.from(res['countries'] as Map));
+      }
+    } catch (_) {
+      // biarkan tanpa angka
+    }
+  }
+
+  String? _count(String code) {
+    final n = (_stats[code] is Map) ? (_stats[code]['count'] as num?)?.toInt() : null;
+    return (n != null && n > 0) ? '$n paket' : null;
+  }
+
+  String? _price(String code) {
+    final p = (_stats[code] is Map) ? (_stats[code]['min_price_idr'] as num?) : null;
+    return (p != null && p > 0) ? _idr.format(p) : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (final c in _list)
+          _CountryCard(
+            flag: c[2],
+            name: c[1],
+            countryCode: c[0],
+            packageCount: _count(c[0]),
+            startPrice: _price(c[0]),
+          ),
+      ],
     );
   }
 }
