@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -9,15 +11,18 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  late final WebViewController _controller;
+  WebViewController? _controller;
   bool _isLoading = true;
 
   static const String _propertyId = '6b0c38e0ba62143cabf6c73f';
   static const String _widgetId = '1k8jrsbth';
+  static final Uri _chatUri = Uri.parse('https://tawk.to/chat/$_propertyId/$_widgetId?layout=modern');
 
   @override
   void initState() {
     super.initState();
+    // Di web tidak ada WebView: chat dibuka di tab baru
+    if (kIsWeb) return;
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
@@ -27,11 +32,7 @@ class _ChatScreenState extends State<ChatScreen> {
           },
         ),
       )
-      ..loadRequest(
-        Uri.parse(
-          'https://tawk.to/chat/$_propertyId/$_widgetId?layout=modern',
-        ),
-      );
+      ..loadRequest(_chatUri);
   }
 
   @override
@@ -42,15 +43,23 @@ class _ChatScreenState extends State<ChatScreen> {
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
       ),
-      body: Stack(
-        children: [
-          WebViewWidget(controller: _controller),
-          if (_isLoading)
-            const Center(
-              child: CircularProgressIndicator(),
+      body: kIsWeb
+          ? Center(
+              child: ElevatedButton.icon(
+                onPressed: () => launchUrl(_chatUri, webOnlyWindowName: '_blank'),
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: const Text('Buka chat'),
+              ),
+            )
+          : Stack(
+              children: [
+                WebViewWidget(controller: _controller!),
+                if (_isLoading)
+                  const Center(
+                    child: CircularProgressIndicator(),
+                  ),
+              ],
             ),
-        ],
-      ),
     );
   }
 }

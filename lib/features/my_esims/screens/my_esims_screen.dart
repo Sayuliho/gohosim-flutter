@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -101,7 +101,7 @@ class _MyEsimsScreenState extends State<MyEsimsScreen> {
 Future<void> _launchEsimInstall(BuildContext context, Order order) async {
   final carddata = Uri.encodeComponent('LPA:1\$${order.smdpAddress}\$${order.activationCode}');
   final String urlStr;
-  if (Platform.isIOS) {
+  if (defaultTargetPlatform == TargetPlatform.iOS) {
     urlStr = 'https://esimsetup.apple.com/esim_qrcode_provisioning?carddata=$carddata';
   } else {
     urlStr = 'https://esimsetup.android.com/esim_qrcode_provisioning?carddata=$carddata';
@@ -665,6 +665,12 @@ class _OrderCardState extends State<_OrderCard> {
   }
 
   void _resumePayment(BuildContext context, Order order) async {
+    // Web: lanjutkan bayar lewat halaman Midtrans (tidak ada WebView di browser)
+    if (kIsWeb) {
+      final url = order.paymentUrl;
+      if (url != null && url.isNotEmpty) await launchUrl(Uri.parse(url), webOnlyWindowName: '_self');
+      return;
+    }
     if (order.snapToken == null) return;
     final res = await ApiClient.get(
       '/midtrans/resume-payment?order_ref=${order.orderRef}',

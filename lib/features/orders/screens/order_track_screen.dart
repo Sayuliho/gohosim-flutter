@@ -1,0 +1,281 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform, kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/api/api_client.dart';
+import '../../../shared/theme/app_theme.dart';
+
+/// Halaman pesanan tanpa login: /pesanan?c=CART-XXXX&k=KUNCI
+/// Menampilkan status pembayaran/eSIM dan, setelah aktif, QR + tombol pasang eSIM.
+class OrderTrackScreen extends StatefulWidget {
+  final String cart;
+  final String accessKey;
+  const OrderTrackScreen({super.key, required this.cart, required this.accessKey});
+
+  @override
+  State<OrderTrackScreen> createState() => _OrderTrackScreenState();
+}
+
+class _OrderTrackScreenState extends State<OrderTrackScreen> {
+  final _idr = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+  Map<String, dynamic>? _data;
+  String? _error;
+  bool _loading = true;
+  Timer? _timer;
+  int _polls = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    // Pantau otomatis sampai eSIM aktif (maks ± 10 menit)
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+      final st = _data?['status'];
+      if (st == 'active' || st == 'failed' || st == 'cancelled' || _polls > 150) {
+        _timer?.cancel();
+        return;
+      }
+      _load(silent: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool silent = false}) async {
+    _polls++;
+    if (widget.cart.isEmpty || widget.accessKey.isEmpty) {
+      setState(() { _loading = false; _error = 'Link pesanan tidak lengkap. Buka lewat link di email kamu.'; });
+      _timer?.cancel();
+      return;
+    }
+    final res = await ApiClient.get('/order/track?cart=${Uri.encodeComponent(widget.cart)}&key=${Uri.encodeComponent(widget.accessKey)}');
+    if (!mounted) return;
+    if (res['ok'] == true) {
+      setState(() { _data = res; _error = null; _loading = false; });
+    } else if (!silent || _data == null) {
+      setState(() {
+        _loading = false;
+        _error = (res['error'] as String?) ?? 'Gagal memuat pesanan';
+      });
+      if (res['error'] == 'Pesanan tidak ditemukan') _timer?.cancel();
+    }
+  }
+
+  String _lpa(Map e) {
+    final code = (e['activation_code'] ?? '').toString();
+    if (code.startsWith('LPA:')) return code;
+    return 'LPA:1\$${e['smdp_address'] ?? ''}\$$code';
+  }
+
+  Future<void> _install(Map e) async {
+    String? link = e['universal_link'] as String?;
+    if (link == null || link.isEmpty) {
+      final carddata = Uri.encodeComponent(_lpa(e));
+      link = defaultTargetPlatform == TargetPlatform.iOS
+          ? 'https://esimsetup.apple.com/esim_qrcode_provisioning?carddata=$carddata'
+          : 'https://esimsetup.android.com/esim_qrcode_provisioning?carddata=$carddata';
+    }
+    await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+  }
+
+  bool get _isDesktopWeb =>
+      kIsWeb && defaultTargetPlatform != TargetPlatform.iOS && defaultTargetPlatform != TargetPlatform.android;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F7FA),
+      appBar: AppBar(
+        title: const Text('Pesanan'),
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black87,
+        elevation: 0.5,
+        leading: IconButton(icon: const Icon(Icons.home_outlined), onPressed: () => context.go('/home')),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null && _data == null
+                  ? _message(Icons.error_outline, 'Pesanan tidak bisa dibuka', _error!)
+                  : _content(),
+        ),
+      ),
+    );
+  }
+
+  Widget _message(IconData icon, String title, String body) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 48, color: AppTheme.textGrey),
+          const SizedBox(height: 12),
+          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          Text(body, style: const TextStyle(color: AppTheme.textGrey), textAlign: TextAlign.center),
+        ]),
+      );
+
+  Widget _content() {
+    final d = _data!;
+    final status = d['status'] as String? ?? 'pending_payment';
+    final esims = (d['esims'] as List? ?? []).cast<Map>();
+
+    String title;
+    String sub;
+    IconData icon;
+    Color color;
+    switch (status) {
+      case 'active':
+        title = 'eSIM kamu siap';
+        sub = 'Pasang eSIM sebelum berangkat (butuh internet/WiFi). Aktifkan saat tiba di tujuan.';
+        icon = Icons.check_circle;
+        color = AppTheme.success;
+        break;
+      case 'processing':
+        title = 'Pembayaran diterima';
+        sub = 'eSIM sedang disiapkan, biasanya kurang dari 1 menit. Halaman ini otomatis diperbarui.';
+        icon = Icons.hourglass_top;
+        color = AppTheme.primary;
+        break;
+      case 'failed':
+        title = 'eSIM gagal diproses';
+        sub = 'Pembayaran kamu aman. Hubungi kami lewat WhatsApp/chat dengan menyebut nomor pesanan ${d['cart_ref']}.';
+        icon = Icons.error;
+        color = Colors.red;
+        break;
+      case 'cancelled':
+        title = 'Pesanan dibatalkan';
+        sub = 'Pesanan ini sudah dibatalkan atau kedaluwarsa.';
+        icon = Icons.cancel_outlined;
+        color = AppTheme.textGrey;
+        break;
+      default:
+        title = 'Menunggu pembayaran';
+        sub = 'Selesaikan pembayaran agar eSIM bisa dikirim. Halaman ini otomatis diperbarui setelah dibayar.';
+        icon = Icons.schedule;
+        color = Colors.orange;
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: color, size: 32),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(sub, style: const TextStyle(color: AppTheme.textGrey, fontSize: 13)),
+                const SizedBox(height: 6),
+                Text('No. pesanan ${d['cart_ref']} · ${_idr.format(d['total_idr'] ?? 0)}',
+                    style: const TextStyle(fontSize: 12, color: AppTheme.textGrey)),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        for (final e in esims) _esimCard(e, status),
+        const SizedBox(height: 8),
+        const Text(
+          'Simpan link halaman ini. Siapa pun yang memegang link ini bisa melihat QR eSIM kamu, jadi jangan dibagikan.',
+          style: TextStyle(fontSize: 11, color: AppTheme.textGrey),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+
+  Widget _esimCard(Map e, String overall) {
+    final active = e['status'] == 'active';
+    final gb = e['data_gb'];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0, 2))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('eSIM ${e['country'] ?? ''} · ${gb == 0 || gb == null ? 'Unlimited' : '$gb GB'} · ${e['duration_days']} hari',
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        if (!active && e['payment_url'] != null) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => launchUrl(Uri.parse(e['payment_url']), webOnlyWindowName: '_self'),
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary),
+              child: const Text('Lanjut bayar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ),
+        ],
+        if (active) ...[
+          const SizedBox(height: 14),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              color: Colors.white,
+              child: QrImageView(data: _lpa(e), size: 200, version: QrVersions.auto),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: Text(
+              _isDesktopWeb ? 'Scan QR ini dari HP: Pengaturan › Seluler › Tambah eSIM' : 'Atau pasang langsung dengan tombol di bawah',
+              style: const TextStyle(fontSize: 12, color: AppTheme.textGrey),
+            ),
+          ),
+          if (!_isDesktopWeb) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => _install(e),
+                icon: const Icon(Icons.sim_card_download_outlined, color: Colors.white),
+                label: const Text('Pasang eSIM', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary, padding: const EdgeInsets.symmetric(vertical: 12)),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          _copyRow('SM-DP+', e['smdp_address']),
+          _copyRow('Kode aktivasi', e['activation_code']),
+        ],
+      ]),
+    );
+  }
+
+  Widget _copyRow(String label, dynamic value) {
+    final v = (value ?? '').toString();
+    if (v.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(children: [
+        SizedBox(width: 100, child: Text(label, style: const TextStyle(fontSize: 12, color: AppTheme.textGrey))),
+        Expanded(child: SelectableText(v, style: const TextStyle(fontSize: 12, fontFamily: 'monospace'))),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.copy, size: 16),
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: v));
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label disalin')));
+          },
+        ),
+      ]),
+    );
+  }
+}

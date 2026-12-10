@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -20,6 +22,8 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   final _promoCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController(); // tamu (tanpa akun)
+  final _waCtrl    = TextEditingController();
   bool _loading    = false;
   bool _applyingPromo = false;
   String? _error;
@@ -47,6 +51,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void dispose() {
     _promoCtrl.dispose();
+    _emailCtrl.dispose();
+    _waCtrl.dispose();
     super.dispose();
   }
 
@@ -76,9 +82,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _checkout() async {
-    setState(() { _loading = true; _error = null; });
-
     final user = context.read<AuthProvider>().user;
+
+    // Tamu: email + nomor WA wajib (untuk pengiriman eSIM)
+    if (user == null) {
+      final email = _emailCtrl.text.trim();
+      final wa    = _waCtrl.text.replaceAll(RegExp(r'\D'), '');
+      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+        setState(() => _error = 'Isi email dengan benar — eSIM dikirim ke email ini');
+        return;
+      }
+      if (wa.length < 8 || wa.length > 15) {
+        setState(() => _error = 'Isi nomor WhatsApp dengan benar');
+        return;
+      }
+    }
+
+    setState(() { _loading = true; _error = null; });
     final pkg  = _effectivePkg;
 
     final res = await ApiClient.post('/midtrans/snap-token', {
@@ -98,8 +118,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         },
       }],
       'customer_name':  user?.name ?? '',
-      'customer_email': user?.email ?? '',
-      'customer_wa':    user?.wa ?? '',
+      'customer_email': user?.email ?? _emailCtrl.text.trim(),
+      'customer_wa':    user?.wa ?? _waCtrl.text.trim(),
+      'platform':       kIsWeb ? 'web' : 'app',
       if (_promoValid && _promoCtrl.text.isNotEmpty) 'promo_code': _promoCtrl.text.trim(),
     }, auth: true);
 
@@ -108,12 +129,37 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (res['ok'] == true && res['snap_token'] != null) {
       final snapToken = res['snap_token'] as String;
       setState(() => _loading = false);
+      if (kIsWeb) {
+        // Web: buka halaman pembayaran Midtrans di tab yang sama; setelah bayar kembali ke /pesanan
+        final redirect = res['redirect_url'] as String?;
+        if (redirect == null) {
+          setState(() => _error = 'Gagal membuka halaman pembayaran');
+          return;
+        }
+        await launchUrl(Uri.parse(redirect), webOnlyWindowName: '_self');
+        return;
+      }
+      _guestCart = res['cart_ref'] as String?;
+      _guestKey  = res['access_key'] as String?;
       _openSnapPayment(snapToken);
     } else {
       setState(() {
         _loading = false;
         _error = res['error'] ?? 'Gagal membuat order';
       });
+    }
+  }
+
+  String? _guestCart;
+  String? _guestKey;
+
+  // Tujuan setelah bayar: pengguna login -> eSIM saya; tamu -> halaman pesanan (pakai kunci akses)
+  void _goAfterPay() {
+    final loggedIn = context.read<AuthProvider>().user != null;
+    if (loggedIn || _guestCart == null || _guestKey == null) {
+      context.go('/my-esims');
+    } else {
+      context.go('/pesanan?c=$_guestCart&k=$_guestKey');
     }
   }
 
@@ -125,7 +171,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           snapToken: snapToken,
           onSuccess: (orderRef) {
             Navigator.pop(context);
-            context.go('/my-esims');
+            _goAfterPay();
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('✅ Pembayaran berhasil! eSIM sedang diproses'),
@@ -135,7 +181,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           },
           onPending: () {
             Navigator.pop(context);
-            context.go('/my-esims');
+            _goAfterPay();
           },
           onError: () {
             Navigator.pop(context);
@@ -215,6 +261,42 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ],
 
             const SizedBox(height: 12),
+
+            // ── Data pembeli (tamu tanpa akun) ───────────────
+            if (context.watch<AuthProvider>().user == null) ...[
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 8, offset: const Offset(0, 2))],
+                ),
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Kirim eSIM ke', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    const SizedBox(height: 4),
+                    const Text('Tanpa daftar akun. eSIM (QR) dikirim ke email ini setelah bayar.',
+                        style: TextStyle(color: AppTheme.textGrey, fontSize: 12)),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder(), isDense: true),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _waCtrl,
+                      keyboardType: TextInputType.phone,
+                      autofillHints: const [AutofillHints.telephoneNumber],
+                      decoration: const InputDecoration(labelText: 'Nomor WhatsApp', hintText: '08xxxxxxxxxx', border: OutlineInputBorder(), isDense: true),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
 
             // ── Promo code ──────────────────────────────────
             Container(

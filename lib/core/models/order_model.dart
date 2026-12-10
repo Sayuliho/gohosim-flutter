@@ -36,6 +36,7 @@ class Order {
   final String? esimTranNo;
   final String? smdpAddress;
   final String? snapToken;
+  final String? paymentUrl;
   final DateTime createdAt;
   final int supportTopupType; // 0=tidak ada, 1=tidak bisa, 2=bisa topup, 3=topup+period
 
@@ -60,6 +61,7 @@ class Order {
     this.esimTranNo,
     this.smdpAddress,
     this.snapToken,
+    this.paymentUrl,
     required this.createdAt,
     this.supportTopupType = 0,
   });
@@ -85,6 +87,7 @@ class Order {
         esimTranNo: j['esim_tran_no'],
         smdpAddress: j['smdp_address'],
         snapToken: j['snap_token'],
+        paymentUrl: j['payment_url'],
         createdAt: j['created_at'] != null
             ? DateTime.tryParse(j['created_at']) ?? DateTime.now()
             : DateTime.now(),

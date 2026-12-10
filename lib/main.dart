@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'core/models/package_model.dart';
 import 'core/providers/auth_provider.dart';
@@ -18,9 +19,11 @@ import 'features/checkout/screens/checkout_screen.dart';
 import 'features/my_esims/screens/my_esims_screen.dart';
 import 'features/esim_check/screens/esim_check_screen.dart';
 import 'features/profile/screens/profile_screen.dart';
+import 'features/orders/screens/order_track_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  usePathUrlStrategy(); // URL bersih di web (tanpa #); tidak berpengaruh di aplikasi HP
   runApp(const GohoSimApp());
 }
 
@@ -37,7 +40,7 @@ final _router = GoRouter(
     final loggedIn = auth.state == AuthState.authenticated;
 
     // Halaman terlindung â€” harus login
-    final protected = ['/my-esims', '/profile', '/checkout'];
+    final protected = ['/my-esims', '/profile']; // /checkout terbuka untuk tamu (tanpa akun)
     final needsAuth = protected.any((p) => loc.startsWith(p));
     if (needsAuth && !loggedIn) return '/login?from=${Uri.encodeComponent(loc)}';
 
@@ -54,6 +57,15 @@ final _router = GoRouter(
     GoRoute(path: '/my-esims',    builder: (_, __) => const MyEsimsScreen()),
     GoRoute(path: '/esim-check', builder: (_, __) => const EsimCheckScreen()),
     GoRoute(path: '/profile',  builder: (_, __) => const ProfileScreen()),
+
+    // Halaman pesanan tanpa login: /pesanan?c=CART-XXXX&k=KUNCI
+    GoRoute(
+      path: '/pesanan',
+      builder: (_, state) => OrderTrackScreen(
+        cart: state.uri.queryParameters['c'] ?? '',
+        accessKey: state.uri.queryParameters['k'] ?? '',
+      ),
+    ),
 
     // Pilih negara (opsional: preselect dari query param)
     GoRoute(

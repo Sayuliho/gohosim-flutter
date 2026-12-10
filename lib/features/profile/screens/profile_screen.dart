@@ -1,10 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../shared/theme/app_theme.dart';
-import '../../admin/screens/admin_dashboard_screen.dart';
+import '../../admin/screens/admin_entry.dart';
 import '../../chat/chat_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -169,7 +170,7 @@ class _ProfileContent extends StatelessWidget {
                   ),
                   const _Divider(),
                   // ── Admin dashboard (hanya untuk owner) ───────────
-                  if (user.email == 'sayuliindah@gmail.com') ...[
+                  if (!kIsWeb && user.email == 'sayuliindah@gmail.com') ...[
                     const _Divider(),
                     _MenuItem(
                       icon: Icons.bar_chart_rounded,

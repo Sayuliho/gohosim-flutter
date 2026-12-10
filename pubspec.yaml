@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
 
   # State management
   provider: ^6.1.2
@@ -35,6 +37,7 @@ dependencies:
   # Utils
   intl: ^0.19.0
   url_launcher: ^6.3.0
+  qr_flutter: ^4.1.0   # QR eSIM dibuat di perangkat (tanpa memuat gambar dari supplier)
 
 dev_dependencies:
   flutter_test:
