@@ -1,3 +1,13 @@
+/// Penanda sumber anonim dari server (a/b/c) -> kode internal untuk warna badge.
+String _supplierFromSrc(dynamic src) {
+  switch (src) {
+    case 'a': return 'ea';
+    case 'b': return 'ir';
+    case 'c': return 'ec';
+    default:  return '';
+  }
+}
+
 // ── Model untuk 1 pilihan varian (speed / operator / premium) ──
 class PackageVariant {
   final String code;
@@ -37,7 +47,7 @@ class PackageVariant {
       priceUsd:    ((j['price_usd'] ?? 0) as num).toDouble(),
       priceIdr:    ((j['price_idr'] ?? 0) as num).toInt(),
       isDefault:   j['is_default'] == true,
-      supplier:    j['supplier'] ?? '',
+      supplier:    j['supplier'] ?? _supplierFromSrc(j['src']),
       isPremium:   j['is_premium'] == true,
       premiumTier: j['premium_tier'] as String?,
       premiumNote: j['premium_note'] as String?,
@@ -143,7 +153,7 @@ class EsimPackage {
 
     return EsimPackage(
       packageCode: j['pid'] ?? j['package_code'] ?? j['packageCode'] ?? j['code'] ?? j['slug'] ?? '',
-      supplier: j['supplier'] ?? '',
+      supplier: j['supplier'] ?? _supplierFromSrc(j['src']),
       name: j['name'] ?? '',
       locationCode: locCode,
       locationName: j['location_name'] ?? j['locationName'] ?? j['country_name'] ?? j['country'] ?? '',
