@@ -30,14 +30,14 @@ class PackageVariant {
 
   factory PackageVariant.fromJson(Map<String, dynamic> j) {
     return PackageVariant(
-      code:        j['code'] ?? '',
+      code:        j['pid'] ?? j['code'] ?? '',
       label:       j['label'] ?? '',
       speed:       j['speed'] as String?,
       operators:   (j['operators'] as List?)?.map((e) => e.toString()).toList() ?? [],
       priceUsd:    ((j['price_usd'] ?? 0) as num).toDouble(),
       priceIdr:    ((j['price_idr'] ?? 0) as num).toInt(),
       isDefault:   j['is_default'] == true,
-      supplier:    j['supplier'] ?? 'ea',
+      supplier:    j['supplier'] ?? '',
       isPremium:   j['is_premium'] == true,
       premiumTier: j['premium_tier'] as String?,
       premiumNote: j['premium_note'] as String?,
@@ -142,8 +142,8 @@ class EsimPackage {
     }
 
     return EsimPackage(
-      packageCode: j['package_code'] ?? j['packageCode'] ?? j['code'] ?? j['slug'] ?? '',
-      supplier: j['supplier'] ?? 'ea',
+      packageCode: j['pid'] ?? j['package_code'] ?? j['packageCode'] ?? j['code'] ?? j['slug'] ?? '',
+      supplier: j['supplier'] ?? '',
       name: j['name'] ?? '',
       locationCode: locCode,
       locationName: j['location_name'] ?? j['locationName'] ?? j['country_name'] ?? j['country'] ?? '',

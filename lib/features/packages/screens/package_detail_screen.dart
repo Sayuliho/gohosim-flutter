@@ -238,9 +238,7 @@ class PackageDetailScreen extends StatelessWidget {
                   label: 'Tipe Aktivasi',
                   value: pkg.activationType.isNotEmpty
                       ? '⚡ ${_translateActivation(pkg.activationType)}'
-                      : (pkg.supplier == 'ir' || pkg.supplier == 'ec')
-                          ? '📋 Lihat panduan aktivasi'
-                          : '⚡ Otomatis (aktif saat pertama konek)',
+                      : '📋 Ikuti panduan aktivasi setelah eSIM terpasang',
                   multiLine: true,
                 ),
                 _InfoRow(

@@ -3,7 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ApiClient {
-  static const String baseUrl = 'https://gohosim.gohotravel.workers.dev';
+  static const String baseUrl = 'https://api.gohosim.com';
   static const _storage = FlutterSecureStorage();
   static const _tokenKey = 'auth_token';
 

@@ -83,11 +83,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     final res = await ApiClient.post('/midtrans/snap-token', {
       'items': [{
-        'package_code':       pkg.packageCode,
-        'supplier':           pkg.supplier,
+        'pid':                pkg.packageCode, // ID tersamar dari server (bukan kode supplier)
         'country':            pkg.locationCode,
-        'price_idr':          pkg.priceIdr,
-        'price_usd':          pkg.priceUsd,
         'data_gb':            pkg.dataGb,
         'duration_days':      pkg.durationDays,
         'country_name':       widget.countryName,
