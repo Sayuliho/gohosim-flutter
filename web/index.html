@@ -1,46 +1,45 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Beli eSIM roaming untuk traveling ke 190+ negara. Aktif instan, tanpa ganti kartu, bayar pakai QRIS, VA, atau e-wallet.">
+  <meta name="theme-color" content="#00B4A8">
 
-  <!-- iOS meta tags & icons -->
+  <meta property="og:title" content="GohoSIM — eSIM Traveling Murah">
+  <meta property="og:description" content="Beli eSIM roaming untuk traveling ke 190+ negara. Aktif instan, bayar lokal.">
+  <meta property="og:type" content="website">
+
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="gohosim">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="GohoSIM">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>gohosim</title>
   <link rel="manifest" href="manifest.json">
+
+  <title>GohoSIM — eSIM Traveling Murah</title>
+
+  <style>
+    html, body { margin: 0; height: 100%; background: #F5F7FA; }
+    #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #F5F7FA; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; z-index: 10; transition: opacity .25s; }
+    #splash .logo { font-size: 34px; font-weight: 800; letter-spacing: -.5px; }
+    #splash .logo b { color: #00B4A8; } #splash .logo i { color: #FF7A2F; font-style: normal; }
+    #splash .bar { margin-top: 22px; width: 120px; height: 4px; border-radius: 2px; background: #E5E7EB; overflow: hidden; }
+    #splash .bar::after { content: ''; display: block; width: 40%; height: 100%; background: #FF7A2F; border-radius: 2px; animation: slide 1s infinite ease-in-out; }
+    @keyframes slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="splash"><div class="logo"><b>goho</b><i>SIM</i></div><div class="bar"></div></div>
+  <noscript><p style="font-family:sans-serif;text-align:center;margin-top:40vh">Aktifkan JavaScript untuk membuka GohoSIM.</p></noscript>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var s = document.getElementById('splash');
+      if (s) { s.style.opacity = '0'; setTimeout(function () { s.remove(); }, 300); }
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

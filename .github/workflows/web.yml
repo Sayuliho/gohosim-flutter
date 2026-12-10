@@ -1,0 +1,27 @@
+﻿name: Build and Deploy Web Store
+on:
+  workflow_dispatch:
+jobs:
+  deploy-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.24.5
+          channel: stable
+          cache: false
+      - name: Get dependencies
+        run: flutter pub get
+      - name: Build web (release, tanpa source map)
+        run: flutter build web --release --pwa-strategy=none
+      - name: Hapus berkas yang tidak perlu dipublikasikan
+        run: |
+          rm -f build/web/.last_build_id
+          find build/web -name "*.map" -delete
+      - name: Deploy ke Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy build/web --project-name=gohosim-store --branch=main --commit-dirty=true
