@@ -6,6 +6,7 @@ import '../../../core/providers/packages_provider.dart';
 import '../../../core/models/package_model.dart';
 import '../../../core/models/bundle_model.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/flag_view.dart';
 import '../../../core/api/api_client.dart';
 
 // ── Supplier colors ───────────────────────────────────────────────────────────
@@ -209,7 +210,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 // Flag + nama + jumlah
                 Row(children: [
                   if ((widget.countryFlag ?? '').isNotEmpty) ...[
-                    Text(widget.countryFlag!, style: const TextStyle(fontSize: 22)),
+                    FlagView(widget.countryFlag!, size: 22),
                     const SizedBox(width: 8),
                   ],
                   Expanded(
@@ -424,7 +425,7 @@ class _BundleListView extends StatelessWidget {
                           padding: EdgeInsets.only(right: 8),
                           child: Text('·', style: TextStyle(color: Colors.white54)),
                         ),
-                      Text(_flagEmoji(code), style: const TextStyle(fontSize: 16)),
+                      FlagView(_flagEmoji(code), size: 16),
                       const SizedBox(width: 4),
                       Text(
                         _countryName(code),

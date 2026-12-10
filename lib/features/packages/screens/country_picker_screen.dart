@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/flag_view.dart';
 
 // Daftar negara — nanti bisa di-fetch dari /locations API
 const _countries = [
@@ -107,7 +108,7 @@ class _CountryPickerScreenState extends State<CountryPickerScreen> {
               itemBuilder: (context, i) {
                 final c = _filtered[i];
                 return ListTile(
-                  leading: Text(c['flag']!, style: const TextStyle(fontSize: 28)),
+                  leading: FlagView(c['flag']!, size: 28),
                   title: Text(c['name']!),
                   subtitle: Text(c['code']!, style: const TextStyle(color: AppTheme.textGrey, fontSize: 12)),
                   onTap: () => context.push(

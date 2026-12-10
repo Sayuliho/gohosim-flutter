@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/flag_view.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -64,13 +66,22 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Halo, Traveler! 👋',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    Row(
+                      children: [
+                        const Text(
+                          'Halo, Traveler!',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        if (kIsWeb)
+                          const Icon(Icons.waving_hand_rounded, size: 18, color: Color(0xFFFFC857))
+                        else
+                          const Text('👋', style: TextStyle(fontSize: 16)),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     const Text(
@@ -431,7 +442,7 @@ class _CountryCard extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Center(
-                child: Text(flag, style: const TextStyle(fontSize: 26)),
+                child: FlagView(flag, size: 26),
               ),
             ),
             const SizedBox(width: 14),
