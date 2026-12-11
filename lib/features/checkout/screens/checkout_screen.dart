@@ -10,6 +10,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/models/package_model.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/flag_view.dart';
 
 class CheckoutScreen extends StatefulWidget {
   final EsimPackage package;
@@ -228,10 +229,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               child: Row(
                 children: [
                   // Flag
-                  Text(
-                    _countryFlag(pkg.locationCode),
-                    style: const TextStyle(fontSize: 44),
-                  ),
+                  FlagView(_countryFlag(pkg.locationCode), size: 44),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -446,6 +444,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
 
             const SizedBox(height: 10),
+            Center(
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('Dengan membayar, kamu setuju dengan ', style: TextStyle(color: AppTheme.textGrey, fontSize: 11)),
+                  _legalLink('Syarat & Refund', 'https://gohosim.com/syarat'),
+                  const Text(' dan ', style: TextStyle(color: AppTheme.textGrey, fontSize: 11)),
+                  _legalLink('Kebijakan Privasi', 'https://gohosim.com/privasi'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
             const Center(
               child: Text(
                 '🔒 Pembayaran aman via Midtrans\nTransfer Bank · QRIS · Virtual Account · GoPay',
@@ -696,6 +707,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _legalLink(String label, String url) {
+    return InkWell(
+      onTap: () => launchUrl(Uri.parse(url), webOnlyWindowName: '_blank'),
+      child: Text(label, style: const TextStyle(color: AppTheme.primary, fontSize: 11, decoration: TextDecoration.underline)),
     );
   }
 

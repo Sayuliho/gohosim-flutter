@@ -176,7 +176,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
         break;
       case 'failed':
         title = 'eSIM gagal diproses';
-        sub = 'Pembayaran kamu aman. Hubungi kami lewat WhatsApp/chat dengan menyebut nomor pesanan ${d['cart_ref']}.';
+        sub = 'Pembayaran kamu aman. Hubungi kami lewat chat dengan menyebut nomor pesanan ${d['cart_ref']}.';
         icon = Icons.error;
         color = Colors.red;
         break;

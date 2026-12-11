@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/api_client.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/flag_view.dart';
@@ -167,6 +168,7 @@ class HomeScreen extends StatelessWidget {
                 child: const Text('Lihat Semua Negara', style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ),
+            const _LegalFooter(),
           ],
         ),
       ),
@@ -560,6 +562,28 @@ class _PopularCountriesState extends State<_PopularCountries> {
             startPrice: _price(c[0]),
           ),
       ],
+    );
+  }
+}
+
+class _LegalFooter extends StatelessWidget {
+  const _LegalFooter();
+
+  void _open(String url) => launchUrl(Uri.parse(url), webOnlyWindowName: '_blank');
+
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(color: AppTheme.textGrey, fontSize: 12, decoration: TextDecoration.underline);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          InkWell(onTap: () => _open('https://gohosim.com/syarat'), child: const Text('Syarat & Refund', style: style)),
+          const Text('   ·   ', style: TextStyle(color: AppTheme.textGrey, fontSize: 12)),
+          InkWell(onTap: () => _open('https://gohosim.com/privasi'), child: const Text('Kebijakan Privasi', style: style)),
+        ],
+      ),
     );
   }
 }

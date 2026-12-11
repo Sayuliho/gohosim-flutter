@@ -139,15 +139,15 @@ class _ProfileContent extends StatelessWidget {
                     iconBg: const Color(0xFFF0FDF4),
                     iconColor: const Color(0xFF16A34A),
                     label: 'Kebijakan Privasi',
-                    onTap: () => _showInfoSheet(context, 'Kebijakan Privasi', _privacyText),
+                    onTap: () => _launchUrl('https://gohosim.com/privasi'),
                   ),
                   const _Divider(),
                   _MenuItem(
                     icon: Icons.description_outlined,
                     iconBg: const Color(0xFFFFF7ED),
                     iconColor: const Color(0xFFF97316),
-                    label: 'Syarat & Ketentuan',
-                    onTap: () => _showInfoSheet(context, 'Syarat & Ketentuan', _termsText),
+                    label: 'Syarat & Refund',
+                    onTap: () => _launchUrl('https://gohosim.com/syarat'),
                   ),
                   const _Divider(),
                   _MenuItem(
@@ -195,43 +195,6 @@ class _ProfileContent extends StatelessWidget {
             ),
 
             const SizedBox(height: 16),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showInfoSheet(BuildContext context, String title, String content) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.7,
-        maxChildSize: 0.95,
-        builder: (_, ctrl) => Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 8, 0),
-              child: Row(children: [
-                Text(title,
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                const Spacer(),
-                IconButton(onPressed: () => Navigator.pop(_), icon: const Icon(Icons.close)),
-              ]),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: SingleChildScrollView(
-                controller: ctrl,
-                padding: const EdgeInsets.all(16),
-                child: Text(content,
-                    style: const TextStyle(fontSize: 14, height: 1.7, color: Color(0xFF374151))),
-              ),
-            ),
           ],
         ),
       ),
@@ -295,92 +258,6 @@ class _ProfileContent extends StatelessWidget {
     }
   }
 }
-
-// ── Teks Kebijakan & Syarat ────────────────────────────────────────────────
-const _privacyText = '''
-GohoSIM berkomitmen menjaga privasi pengguna.
-
-1. Data yang Dikumpulkan
-Kami mengumpulkan nama, email, dan nomor WhatsApp yang kamu berikan saat mendaftar, serta data transaksi pembelian eSIM.
-
-2. Penggunaan Data
-Data digunakan untuk memproses pesanan, mengirim konfirmasi, dan memberikan dukungan pelanggan.
-
-3. Keamanan Data
-Data kamu disimpan dengan aman dan tidak dijual atau dibagikan kepada pihak ketiga tanpa persetujuan kamu, kecuali untuk keperluan pemrosesan pesanan (supplier eSIM).
-
-4. Hak Pengguna
-Kamu dapat memperbarui atau menghapus akun kamu kapan saja melalui menu Profil.
-
-5. Kontak
-Pertanyaan seputar privasi: cs@gohosim.com
-''';
-
-const _termsText = '''
-Terakhir diperbarui: 30 Oktober 2026
-
-1. KETENTUAN UMUM
-
-Dengan membeli atau menggunakan eSIM melalui GohoSIM, Anda menyatakan telah membaca, memahami, dan menyetujui seluruh syarat dan ketentuan ini.
-
-GohoSIM adalah layanan eSIM perjalanan yang bertindak sebagai reseller dari penyedia jaringan internasional. Layanan jaringan disediakan oleh mitra pihak ketiga; GohoSIM tidak mengoperasikan jaringan sendiri.
-
-2. KOMPATIBILITAS PERANGKAT
-
-• Pelanggan wajib memastikan perangkat mendukung teknologi eSIM sebelum melakukan pembelian.
-• GohoSIM tidak bertanggung jawab atas pembelian eSIM yang tidak dapat digunakan karena perangkat tidak kompatibel.
-• Perangkat harus tidak terkunci (unlocked) dari operator asal agar eSIM dapat berfungsi.
-
-3. AKTIVASI DAN PENGGUNAAN
-
-• eSIM dikirimkan dalam bentuk QR Code melalui email dan akun GohoSIM Anda.
-• QR Code hanya dapat di-scan satu kali untuk instalasi. Setelah terpasang, tidak dapat dipindahkan ke perangkat lain.
-• Paket aktivasi otomatis: mulai berjalan saat eSIM pertama kali terhubung ke jaringan.
-• Paket aktivasi manual: mulai berjalan sesuai waktu yang ditentukan saat instalasi.
-• eSIM yang sudah diinstal tidak dapat dikembalikan ke kondisi semula.
-
-4. KEBIJAKAN REFUND DAN PEMBATALAN
-
-Refund dapat dipertimbangkan hanya jika:
-• eSIM belum diinstal dan belum digunakan sama sekali (pengajuan dalam 30 hari sejak pembelian)
-• Masalah teknis dari sisi penyedia jaringan yang tidak dapat diselesaikan, tanpa ada data yang telah digunakan
-• Gangguan jaringan signifikan yang dikonfirmasi oleh penyedia, dalam 30 hari sejak pembelian
-
-Refund TIDAK dapat diberikan untuk:
-• eSIM yang sudah diinstal dan/atau sudah ada penggunaan data
-• Sisa kuota yang tidak terpakai setelah masa berlaku habis
-• Pembelian lebih dari 60 hari yang lalu
-• Perangkat tidak kompatibel atau terkunci (locked)
-• Kualitas sinyal yang buruk di area tertentu
-• eSIM Virtual Number yang tidak menerima kode OTP
-
-Prosedur refund: Hubungi CS via WhatsApp dalam 30 hari sejak pembelian, sertakan nomor order, email, ICCID, dan penjelasan masalah. Proses verifikasi 3–7 hari kerja.
-
-5. FAIR USAGE POLICY (FUP)
-
-Beberapa paket memiliki batas kecepatan (throttle) setelah kuota tertentu habis — tercantum di deskripsi masing-masing paket. Penggunaan tethering/hotspot diperbolehkan pada paket yang mendukungnya.
-
-6. KETERSEDIAAN LAYANAN
-
-GohoSIM tidak menjamin ketersediaan jaringan 100% tanpa gangguan. Kualitas layanan bergantung pada jaringan mitra di masing-masing negara tujuan. GohoSIM tidak bertanggung jawab atas kerugian akibat gangguan jaringan, keterlambatan aktivasi, atau ketidaktersediaan layanan.
-
-7. PRIVASI DAN DATA
-
-Data pribadi pelanggan dikelola sesuai peraturan perlindungan data yang berlaku di Indonesia dan tidak dibagikan kepada pihak ketiga selain yang diperlukan untuk pemenuhan layanan.
-
-8. BATASAN TANGGUNG JAWAB
-
-Tanggung jawab maksimal GohoSIM terbatas pada nilai pembelian paket yang bersangkutan.
-
-9. PERUBAHAN SYARAT DAN KETENTUAN
-
-GohoSIM berhak mengubah syarat dan ketentuan ini sewaktu-waktu. Penggunaan layanan setelah perubahan berlaku berarti pelanggan menyetujui syarat dan ketentuan yang baru.
-
-10. KONTAK DAN BANTUAN
-
-WhatsApp CS : 018132210
-Jam Layanan : Senin–Minggu, 08.00–21.00 WIB
-''';
 
 // ── Menu Item ──────────────────────────────────────────────────────────────
 class _MenuItem extends StatelessWidget {
