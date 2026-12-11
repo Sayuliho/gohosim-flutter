@@ -78,7 +78,8 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
   Future<void> _install(Map e) async {
     String? link = e['universal_link'] as String?;
     if (link == null || link.isEmpty) {
-      final carddata = Uri.encodeComponent(_lpa(e));
+      // Format resmi: carddata=LPA:1$smdp$kode (tanpa percent-encode)
+      final carddata = _lpa(e);
       link = defaultTargetPlatform == TargetPlatform.iOS
           ? 'https://esimsetup.apple.com/esim_qrcode_provisioning?carddata=$carddata'
           : 'https://esimsetup.android.com/esim_qrcode_provisioning?carddata=$carddata';
