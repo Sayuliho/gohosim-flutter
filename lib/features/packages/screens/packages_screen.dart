@@ -100,7 +100,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   final _idr = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
 
   // Urutan tampilan group GB
-  static const _gbOrder = [3.0, 5.0, 10.0, 20.0, 30.0];
+  static const _gbOrder = [1.0, 3.0, 5.0, 10.0, 20.0, 30.0];
 
   @override
   void initState() {

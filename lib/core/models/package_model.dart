@@ -223,8 +223,9 @@ class EsimPackage {
   bool get hasVariants => variants.length > 1;
 
   /// Filter data GB yang diizinkan
-  static final _allowedDataGb = <int>{3, 5, 10, 20, 30};
-  bool get isAllowedSize => unlimited || _allowedDataGb.contains(dataGb.round());
+  /// Sementara (masa uji coba, modal lebih murah): mulai dari 1 GB. Untuk kembali normal, hapus angka 1 dan syarat dataGb >= 1.
+  static final _allowedDataGb = <int>{1, 3, 5, 10, 20, 30};
+  bool get isAllowedSize => unlimited || (dataGb >= 1 && _allowedDataGb.contains(dataGb.round()));
 
   /// Filter durasi yang diizinkan: 3, 5, 7, 10, 15, 30 hari
   static final _allowedDuration = <int>{3, 5, 7, 10, 15, 30};
