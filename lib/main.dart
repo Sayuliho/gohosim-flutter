@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -139,6 +140,31 @@ class GohoSimApp extends StatelessWidget {
         theme: AppTheme.light,
         routerConfig: _router,
         debugShowCheckedModeBanner: false,
+        // Di web dengan layar lebar (PC), isi toko dibatasi selebar HP dan diletakkan di tengah.
+        builder: (context, child) {
+          final mq = MediaQuery.of(context);
+          if (!kIsWeb || mq.size.width <= 600 || child == null) return child ?? const SizedBox.shrink();
+          const w = 480.0;
+          return ColoredBox(
+            color: const Color(0xFFE6ECEF),
+            child: Center(
+              child: SizedBox(
+                width: w,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    boxShadow: [BoxShadow(color: Color(0x22000000), blurRadius: 24)],
+                  ),
+                  child: ClipRect(
+                    child: MediaQuery(
+                      data: mq.copyWith(size: Size(w, mq.size.height)),
+                      child: child,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
