@@ -8,6 +8,7 @@ import '../../../core/models/bundle_model.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/flag_view.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/config/app_config.dart';
 
 // ── Supplier colors ───────────────────────────────────────────────────────────
 Color _supplierColor(String supplier) {
@@ -100,7 +101,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   final _idr = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
 
   // Urutan tampilan group GB
-  static const _gbOrder = [1.0, 3.0, 5.0, 10.0, 20.0, 30.0];
+  List<double> get _gbOrder => (AppConfig.gb.toList()..sort()).map((e) => e.toDouble()).toList();
 
   @override
   void initState() {

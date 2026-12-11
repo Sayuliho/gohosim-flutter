@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/config/app_config.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/flag_view.dart';
 
@@ -52,6 +53,19 @@ class HomeScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Pengumuman dari dashboard (kosong = tidak tampil)
+            if (AppConfig.announcement.isNotEmpty)
+              Container(
+                width: double.infinity,
+                color: const Color(0xFFFFF4E5),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Text(
+                  AppConfig.announcement,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF8A4B00), fontWeight: FontWeight.w600),
+                ),
+              ),
+
             // Hero banner — carousel auto-rotate
             const _HeroBannerCarousel(),
 

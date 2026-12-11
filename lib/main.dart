@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
+import 'core/config/app_config.dart';
 import 'core/models/package_model.dart';
 import 'core/providers/auth_provider.dart';
 import 'core/providers/packages_provider.dart';
@@ -21,9 +22,11 @@ import 'features/my_esims/screens/my_esims_screen.dart';
 import 'features/esim_check/screens/esim_check_screen.dart';
 import 'features/profile/screens/profile_screen.dart';
 import 'features/orders/screens/order_track_screen.dart';
+import 'features/system/update_required_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppConfig.load(); // pengaturan dari dashboard (maks 4 detik, gagal = pakai bawaan)
   usePathUrlStrategy(); // URL bersih di web (tanpa #); tidak berpengaruh di aplikasi HP
   runApp(const GohoSimApp());
 }
@@ -142,6 +145,7 @@ class GohoSimApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         // Di web dengan layar lebar (PC), isi toko dibatasi selebar HP dan diletakkan di tengah.
         builder: (context, child) {
+          if (AppConfig.updateRequired) return const UpdateRequiredScreen();
           final mq = MediaQuery.of(context);
           if (!kIsWeb || mq.size.width <= 600 || child == null) return child ?? const SizedBox.shrink();
           const w = 480.0;

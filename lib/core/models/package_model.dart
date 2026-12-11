@@ -1,3 +1,4 @@
+import '../config/app_config.dart';
 /// Penanda sumber anonim dari server (a/b/c) -> kode internal untuk warna badge.
 String _supplierFromSrc(dynamic src) {
   switch (src) {
@@ -223,13 +224,11 @@ class EsimPackage {
   bool get hasVariants => variants.length > 1;
 
   /// Filter data GB yang diizinkan
-  /// Sementara (masa uji coba, modal lebih murah): mulai dari 1 GB. Untuk kembali normal, hapus angka 1 dan syarat dataGb >= 1.
-  static final _allowedDataGb = <int>{1, 3, 5, 10, 20, 30};
-  bool get isAllowedSize => unlimited || (dataGb >= 1 && _allowedDataGb.contains(dataGb.round()));
+  /// Ukuran data yang ditampilkan: diatur dari dashboard (AppConfig.gb)
+  bool get isAllowedSize => unlimited || (dataGb >= 1 && AppConfig.gb.contains(dataGb.round()));
 
-  /// Filter durasi yang diizinkan: 3, 5, 7, 10, 15, 30 hari
-  static final _allowedDuration = <int>{3, 5, 7, 10, 15, 30};
-  bool get isAllowedDuration => _allowedDuration.contains(durationDays);
+  /// Durasi yang ditampilkan: diatur dari dashboard (AppConfig.days)
+  bool get isAllowedDuration => AppConfig.days.contains(durationDays);
 
   /// Lolos semua filter tampilan
   bool get isVisible => isAllowedSize && isAllowedDuration && !isHidden;
