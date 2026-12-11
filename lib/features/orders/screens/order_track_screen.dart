@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/analytics/pixel.dart';
 import '../../../core/api/api_client.dart';
 import '../../../shared/theme/app_theme.dart';
 
@@ -60,6 +62,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
     if (!mounted) return;
     if (res['ok'] == true) {
       setState(() { _data = res; _error = null; _loading = false; });
+      _trackPurchase(res);
     } else if (!silent || _data == null) {
       setState(() {
         _loading = false;
@@ -67,6 +70,30 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
       });
       if (res['error'] == 'Pesanan tidak ditemukan') _timer?.cancel();
     }
+  }
+
+  bool _pxDone = false;
+
+  /// Purchase dikirim sekali, hanya saat pembeli kembali dari Midtrans dengan pembayaran sukses
+  /// (bukan saat membuka ulang link dari email), supaya iklan tidak menghitung dobel.
+  Future<void> _trackPurchase(Map<String, dynamic> d) async {
+    if (!kIsWeb || _pxDone) return;
+    final ts = Uri.base.queryParameters['transaction_status'];
+    if (ts != 'settlement' && ts != 'capture') return;
+    final value = (d['total_idr'] as num?) ?? 0;
+    if (value <= 0) return;
+    _pxDone = true;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final key = 'px_purchase_${widget.cart}';
+      if (sp.getBool(key) == true) return;
+      await sp.setBool(key, true);
+    } catch (_) {}
+    pixelTrack('Purchase', params: {
+      'value': value,
+      'currency': 'IDR',
+      'content_type': 'product',
+    }, eventId: widget.cart);
   }
 
   String _lpa(Map e) {
