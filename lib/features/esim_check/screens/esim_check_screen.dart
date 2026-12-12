@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import '../../../shared/theme/app_theme.dart';
 
@@ -27,8 +29,9 @@ class _EsimCheckScreenState extends State<EsimCheckScreen> {
         _isEnabled     = result?['isEnabled']    ?? false;
         _status = _CheckStatus.done;
       });
-    } on PlatformException {
-      setState(() => _status = _CheckStatus.error);
+    } catch (_) {
+      // PlatformException, MissingPluginException (browser), dll.
+      if (mounted) setState(() => _status = _CheckStatus.error);
     }
   }
 
@@ -41,7 +44,7 @@ class _EsimCheckScreenState extends State<EsimCheckScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: AppTheme.textDark),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
         ),
         title: const Text(
           'Cek Kompatibilitas eSIM',
@@ -75,8 +78,8 @@ class _EsimCheckScreenState extends State<EsimCheckScreen> {
                     style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Deteksi otomatis + panduan manual tersedia',
+                  Text(
+                    kIsWeb ? 'Ikuti panduan singkat di bawah untuk mengecek HP kamu' : 'Deteksi otomatis + panduan manual tersedia',
                     style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                 ],
@@ -84,6 +87,7 @@ class _EsimCheckScreenState extends State<EsimCheckScreen> {
             ),
             const SizedBox(height: 20),
 
+            if (!kIsWeb) ...[
             // ── Deteksi otomatis ──
             const Text(
               'Deteksi Otomatis',
@@ -164,6 +168,7 @@ class _EsimCheckScreenState extends State<EsimCheckScreen> {
                 ],
               ),
             ),
+            ],
 
             const SizedBox(height: 8),
             const Padding(
