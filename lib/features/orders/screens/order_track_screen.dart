@@ -167,14 +167,20 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
       await _showInAppHelp(e);
       return;
     }
-    String? link = e['universal_link'] as String?;
-    if (link == null || link.isEmpty) {
-      // Format resmi: carddata=LPA:1$smdp$kode (tanpa percent-encode)
+    // Link dibangun dari LPA sesuai platform. universal_link tersimpan dari supplier kadang bukan link web
+    // (mis. teks mentah "LPA:1$..."), jadi hanya dipakai kalau LPA tidak ada dan bentuknya http(s).
+    final hasLpa = (e['activation_code'] ?? '').toString().isNotEmpty;
+    String? link;
+    if (hasLpa) {
       final carddata = _lpa(e);
       link = defaultTargetPlatform == TargetPlatform.iOS
           ? 'https://esimsetup.apple.com/esim_qrcode_provisioning?carddata=$carddata'
           : 'https://esimsetup.android.com/esim_qrcode_provisioning?carddata=$carddata';
+    } else {
+      final stored = (e['universal_link'] ?? '').toString();
+      if (stored.startsWith('http://') || stored.startsWith('https://')) link = stored;
     }
+    if (link == null) return;
     await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
   }
 
