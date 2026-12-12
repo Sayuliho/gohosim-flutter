@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/analytics/pixel.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/platform/inapp_browser.dart';
 import '../../../shared/theme/app_theme.dart';
 
 /// Halaman pesanan tanpa login: /pesanan?c=CART-XXXX&k=KUNCI
@@ -102,7 +103,70 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
     return 'LPA:1\$${e['smdp_address'] ?? ''}\$$code';
   }
 
+  /// Browser bawaan Instagram/Facebook tidak bisa membuka pemasang eSIM: arahkan pembeli ke Chrome atau pasang manual.
+  Future<void> _showInAppHelp(Map e) async {
+    final code = (e['activation_code'] ?? '').toString();
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Buka di Chrome dulu', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          const Text(
+            'Browser di dalam Instagram tidak bisa membuka pemasang eSIM. Cara termudah:\n'
+            '1. Ketuk titik tiga (\u22ee) di pojok kanan atas.\n'
+            '2. Pilih "Buka di browser" (atau "Open in Chrome").\n'
+            '3. Di halaman yang terbuka, ketuk Pasang eSIM lagi.',
+            style: TextStyle(fontSize: 14, height: 1.5),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: Uri.base.toString()));
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Link halaman disalin. Tempel di Chrome.')));
+                }
+              },
+              icon: const Icon(Icons.link),
+              label: const Text('Salin link halaman'),
+            ),
+          ),
+          if (code.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: code));
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Kode aktivasi disalin.')));
+                  }
+                },
+                icon: const Icon(Icons.copy),
+                label: const Text('Salin kode aktivasi'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Atau pasang manual: Pengaturan \u203a Koneksi (Seluler) \u203a Pengelola SIM \u203a Tambah eSIM, lalu scan QR atau masukkan kode aktivasi.',
+              style: TextStyle(fontSize: 12, color: AppTheme.textGrey, height: 1.4),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
   Future<void> _install(Map e) async {
+    if (kIsWeb && isInAppBrowser()) {
+      await _showInAppHelp(e);
+      return;
+    }
     String? link = e['universal_link'] as String?;
     if (link == null || link.isEmpty) {
       // Format resmi: carddata=LPA:1$smdp$kode (tanpa percent-encode)
@@ -272,7 +336,11 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
           const SizedBox(height: 4),
           Center(
             child: Text(
-              _isDesktopWeb ? 'Scan QR ini dari HP: Pengaturan › Seluler › Tambah eSIM' : 'Atau pasang langsung dengan tombol di bawah',
+              _isDesktopWeb
+                  ? 'Scan QR ini dari HP: Pengaturan › Seluler › Tambah eSIM'
+                  : (kIsWeb && isInAppBrowser()
+                      ? 'Kamu membuka dari dalam aplikasi lain. Untuk memasang eSIM, buka halaman ini di Chrome (ketuk Pasang eSIM untuk caranya).'
+                      : 'Atau pasang langsung dengan tombol di bawah'),
               style: const TextStyle(fontSize: 12, color: AppTheme.textGrey),
             ),
           ),
