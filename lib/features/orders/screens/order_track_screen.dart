@@ -257,7 +257,16 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
             child: Container(
               padding: const EdgeInsets.all(10),
               color: Colors.white,
-              child: QrImageView(data: _lpa(e), size: 200, version: QrVersions.auto),
+              child: (e['activation_code'] ?? '').toString().isNotEmpty
+                  ? QrImageView(data: _lpa(e), size: 200, version: QrVersions.auto)
+                  : const SizedBox(
+                      width: 200,
+                      height: 200,
+                      child: Center(
+                        child: Text('QR sedang disiapkan.\nMuat ulang halaman ini sebentar lagi.',
+                            textAlign: TextAlign.center),
+                      ),
+                    ),
             ),
           ),
           const SizedBox(height: 4),
