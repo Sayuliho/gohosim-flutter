@@ -113,12 +113,12 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
       builder: (ctx) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Buka di Chrome dulu', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const Text('Buka di Chrome atau Safari dulu', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text(
             'Browser di dalam Instagram tidak bisa membuka pemasang eSIM. Cara termudah:\n'
             '1. Ketuk titik tiga (\u22ee) di pojok kanan atas.\n'
-            '2. Pilih "Buka di browser" (atau "Open in Chrome").\n'
+            '2. Pilih "Open in Chrome" (Android) atau "Open in Safari" (iPhone). Bisa juga tertulis "Buka di browser".\n'
             '3. Di halaman yang terbuka, ketuk Pasang eSIM lagi.',
             style: TextStyle(fontSize: 14, height: 1.5),
           ),
@@ -339,7 +339,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
               _isDesktopWeb
                   ? 'Scan QR ini dari HP: Pengaturan › Seluler › Tambah eSIM'
                   : (kIsWeb && isInAppBrowser()
-                      ? 'Kamu membuka dari dalam aplikasi lain. Untuk memasang eSIM, buka halaman ini di Chrome (ketuk Pasang eSIM untuk caranya).'
+                      ? 'Kamu membuka dari dalam aplikasi lain. Untuk memasang eSIM, buka halaman ini di Chrome atau Safari (ketuk Pasang eSIM untuk caranya).'
                       : 'Atau pasang langsung dengan tombol di bawah'),
               style: const TextStyle(fontSize: 12, color: AppTheme.textGrey),
             ),
