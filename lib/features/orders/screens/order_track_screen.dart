@@ -11,6 +11,7 @@ import '../../../core/analytics/pixel.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/platform/inapp_browser.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/esim_usage_info.dart';
 
 /// Halaman pesanan tanpa login: /pesanan?c=CART-XXXX&k=KUNCI
 /// Menampilkan status pembayaran/eSIM dan, setelah aktif, QR + tombol pasang eSIM.
@@ -321,6 +322,8 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
             ),
           ),
         ],
+        if (active && e['usage'] is Map)
+          EsimUsageInfo(usage: Map<String, dynamic>.from(e['usage'] as Map)),
         if (active) ...[
           const SizedBox(height: 14),
           Center(

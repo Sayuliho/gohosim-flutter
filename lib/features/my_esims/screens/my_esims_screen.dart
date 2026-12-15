@@ -10,6 +10,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/models/order_model.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../../../shared/widgets/esim_usage_info.dart';
 
 class MyEsimsScreen extends StatefulWidget {
   const MyEsimsScreen({super.key});
@@ -616,6 +617,10 @@ class _OrderCardState extends State<_OrderCard> {
                     ),
                 ],
               ),
+
+              // Info sekilas pemakaian eSIM (snapshot, tidak real time)
+              if (order.status == 'active' && order.usage != null)
+                EsimUsageInfo(usage: order.usage),
 
               // Tombol aksi untuk pending_payment
               if (order.status == 'pending_payment') ...[

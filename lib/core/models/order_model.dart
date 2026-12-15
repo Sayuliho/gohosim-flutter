@@ -39,6 +39,7 @@ class Order {
   final String? paymentUrl;
   final DateTime createdAt;
   final int supportTopupType; // 0=tidak ada, 1=tidak bisa, 2=bisa topup, 3=topup+period
+  final Map<String, dynamic>? usage; // snapshot pemakaian eSIM (tidak real time)
 
   Order({
     required this.orderRef,
@@ -64,6 +65,7 @@ class Order {
     this.paymentUrl,
     required this.createdAt,
     this.supportTopupType = 0,
+    this.usage,
   });
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
@@ -92,6 +94,7 @@ class Order {
             ? DateTime.tryParse(j['created_at']) ?? DateTime.now()
             : DateTime.now(),
         supportTopupType: (j['support_topup_type'] ?? 0) as int,
+        usage: j['usage'] is Map ? Map<String, dynamic>.from(j['usage'] as Map) : null,
       );
 
   bool get canTopup => ['ea', 'ir'].contains(supplier) && supportTopupType >= 2;
