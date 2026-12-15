@@ -110,7 +110,7 @@ class EsimUsageInfo extends StatelessWidget {
         ],
         if (expires.isNotEmpty) ...[
           const SizedBox(height: 4),
-          Text('Masa aktif sampai $expires', style: const TextStyle(fontSize: 12, color: AppTheme.textGrey)),
+          Text(state == 'not_installed' ? 'Pasang sebelum $expires' : 'Masa aktif sampai $expires', style: const TextStyle(fontSize: 12, color: AppTheme.textGrey)),
         ],
         const SizedBox(height: 6),
         Text(
