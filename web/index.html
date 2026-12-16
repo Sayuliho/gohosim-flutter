@@ -46,6 +46,28 @@
       if (s) { s.style.opacity = '0'; setTimeout(function () { s.remove(); }, 300); }
     });
   </script>
+  <!-- Tawk.to live chat (hanya di web). Dimuat setelah halaman tampil agar tidak memperlambat; disembunyikan di layar /checkout -->
+  <script>
+    var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
+    (function () {
+      function syncChat() {
+        if (!window.Tawk_API || typeof Tawk_API.hideWidget !== 'function') return;
+        try {
+          if (/^\/checkout/.test(location.pathname)) Tawk_API.hideWidget(); else Tawk_API.showWidget();
+        } catch (e) {}
+      }
+      Tawk_API.onLoad = syncChat;
+      var last = location.pathname;
+      setInterval(function () { if (location.pathname !== last) { last = location.pathname; syncChat(); } }, 800);
+      function loadChat() {
+        var s1 = document.createElement('script');
+        s1.async = true; s1.src = 'https://embed.tawk.to/6b0c38e0ba62143cabf6c73f/1k8jrsbth';
+        s1.charset = 'UTF-8'; s1.setAttribute('crossorigin', '*');
+        document.body.appendChild(s1);
+      }
+      window.addEventListener('flutter-first-frame', function () { setTimeout(loadChat, 1500); });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
