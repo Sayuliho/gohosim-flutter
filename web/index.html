@@ -56,6 +56,11 @@
           if (/^\/checkout/.test(location.pathname)) Tawk_API.hideWidget(); else Tawk_API.showWidget();
         } catch (e) {}
       }
+      // Di HP: naikkan gelembung supaya tidak menutupi menu navigasi bawah (Home/Paket/My eSIM/Profile)
+      Tawk_API.customStyle = { visibility: {
+        desktop: { position: 'br', xOffset: 20, yOffset: 20 },
+        mobile:  { position: 'br', xOffset: 12, yOffset: 92 }
+      } };
       Tawk_API.onLoad = syncChat;
       var last = location.pathname;
       setInterval(function () { if (location.pathname !== last) { last = location.pathname; syncChat(); } }, 800);
