@@ -46,31 +46,25 @@
       if (s) { s.style.opacity = '0'; setTimeout(function () { s.remove(); }, 300); }
     });
   </script>
-  <!-- Tawk.to live chat (hanya di web). Dimuat setelah halaman tampil agar tidak memperlambat; disembunyikan di layar /checkout -->
+  <!-- Tawk.to live chat (hanya di web). Gelembung bawaan SELALU disembunyikan; chat dibuka lewat tombol chat di header
+       aplikasi (memanggil gohoOpenChat). Gelembung muncul lagi hanya bila CS membalas, supaya balasan tidak terlewat. -->
   <script>
     var Tawk_API = Tawk_API || {}, Tawk_LoadStart = new Date();
     (function () {
-      function syncChat() {
-        if (!window.Tawk_API || typeof Tawk_API.hideWidget !== 'function') return;
-        try {
-          if (/^\/checkout/.test(location.pathname)) Tawk_API.hideWidget(); else Tawk_API.showWidget();
-        } catch (e) {}
-      }
-      // Di HP: naikkan gelembung supaya tidak menutupi menu navigasi bawah (Home/Paket/My eSIM/Profile)
-      Tawk_API.customStyle = { visibility: {
-        desktop: { position: 'br', xOffset: 20, yOffset: 20 },
-        mobile:  { position: 'br', xOffset: 12, yOffset: 92 }
-      } };
-      Tawk_API.onLoad = syncChat;
-      var last = location.pathname;
-      setInterval(function () { if (location.pathname !== last) { last = location.pathname; syncChat(); } }, 800);
+      function hide() { try { Tawk_API.hideWidget(); } catch (e) {} }
+      Tawk_API.onLoad = hide;
+      Tawk_API.onChatMinimized = hide;
+      Tawk_API.onChatMessageAgent = function () { try { Tawk_API.showWidget(); } catch (e) {} };
+      window.gohoOpenChat = function () {
+        try { Tawk_API.showWidget(); Tawk_API.maximize(); } catch (e) {}
+      };
       function loadChat() {
         var s1 = document.createElement('script');
         s1.async = true; s1.src = 'https://embed.tawk.to/6b0c38e0ba62143cabf6c73f/1k8jrsbth';
         s1.charset = 'UTF-8'; s1.setAttribute('crossorigin', '*');
         document.body.appendChild(s1);
       }
-      window.addEventListener('flutter-first-frame', function () { setTimeout(loadChat, 1500); });
+      window.addEventListener('flutter-first-frame', function () { setTimeout(loadChat, 1200); });
     })();
   </script>
   <script src="flutter_bootstrap.js" async></script>

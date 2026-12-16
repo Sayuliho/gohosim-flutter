@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/platform/web_chat.dart';
+import '../../chat/chat_screen.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/flag_view.dart';
 
@@ -43,6 +45,18 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         actions: [
+          // Tombol chat CS: di web membuka chat Tawk.to, di aplikasi membuka layar chat
+          IconButton(
+            tooltip: 'Chat CS',
+            icon: const Icon(Icons.chat_bubble_outline, color: AppTheme.textDark),
+            onPressed: () {
+              if (kIsWeb) {
+                openWebChat();
+              } else {
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatScreen()));
+              }
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.person_outline, color: AppTheme.textDark),
             onPressed: () => context.push('/profile'),
