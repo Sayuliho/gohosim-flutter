@@ -74,18 +74,54 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   int get _finalPrice => (_effectivePkg.priceIdr - _discount).clamp(0, _effectivePkg.priceIdr);
 
+  /// Data paket yang dikirim ke server (dipakai untuk cek kode promo dan membuat pembayaran).
+  /// Harga TIDAK dikirim: server menghitung sendiri dari katalog.
+  Map<String, dynamic> _itemPayload() {
+    final pkg = _effectivePkg;
+    return {
+      'pid':                pkg.packageCode, // ID tersamar dari server (bukan kode supplier)
+      'country':            pkg.locationCode,
+      'data_gb':            pkg.dataGb,
+      'duration_days':      pkg.durationDays,
+      'country_name':       widget.countryName,
+      'qty':                1,
+      'support_topup_type': pkg.topup ? 2 : 0,
+      // kirim info varian ke backend untuk logging
+      if (_selectedVariant != null) ...{
+        'variant_type':  widget.package.variantType,
+        'variant_label': _selectedVariant!.label,
+        'is_premium':    _selectedVariant!.isPremium,
+      },
+    };
+  }
+
+  /// Cek kode promo ke server. Nominal diskon ditentukan server, bukan aplikasi.
   Future<void> _applyPromo() async {
     final code = _promoCtrl.text.trim();
     if (code.isEmpty) return;
     setState(() { _applyingPromo = true; _promoMessage = null; });
 
-    // TODO: implement promo code validation endpoint
-    await Future.delayed(const Duration(milliseconds: 500));
+    final user = context.read<AuthProvider>().user;
+    Map<String, dynamic> res;
+    try {
+      res = await ApiClient.post('/promo/validate', {
+        'code': code,
+        'items': [_itemPayload()],
+        'customer_email': user?.email ?? _emailCtrl.text.trim(),
+        'customer_wa':    user?.wa ?? _waCtrl.text.trim(),
+      }, auth: true);
+    } catch (_) {
+      res = {'ok': false, 'message': 'Kode promo belum bisa diperiksa. Coba lagi sebentar.'};
+    }
+    if (!mounted) return;
+
+    final ok   = res['ok'] == true;
+    final disc = ok ? ((res['discount_idr'] as num?)?.toInt() ?? 0) : 0;
     setState(() {
       _applyingPromo = false;
-      _promoValid = false;
-      _promoMessage = 'Kode promo tidak ditemukan';
-      _discount = 0;
+      _promoValid = ok && disc > 0;
+      _discount = _promoValid ? disc : 0;
+      _promoMessage = (res['message'] ?? res['error'] ?? (ok ? 'Kode promo diterapkan' : 'Kode promo tidak valid')).toString();
     });
   }
 
@@ -107,24 +143,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     setState(() { _loading = true; _error = null; });
-    final pkg  = _effectivePkg;
 
     final res = await ApiClient.post('/midtrans/snap-token', {
-      'items': [{
-        'pid':                pkg.packageCode, // ID tersamar dari server (bukan kode supplier)
-        'country':            pkg.locationCode,
-        'data_gb':            pkg.dataGb,
-        'duration_days':      pkg.durationDays,
-        'country_name':       widget.countryName,
-        'qty':                1,
-        'support_topup_type': pkg.topup ? 2 : 0,
-        // kirim info varian ke backend untuk logging
-        if (_selectedVariant != null) ...{
-          'variant_type':  widget.package.variantType,
-          'variant_label': _selectedVariant!.label,
-          'is_premium':    _selectedVariant!.isPremium,
-        },
-      }],
+      'items': [_itemPayload()],
       'customer_name':  user?.name ?? '',
       'customer_email': user?.email ?? _emailCtrl.text.trim(),
       'customer_wa':    user?.wa ?? _waCtrl.text.trim(),
