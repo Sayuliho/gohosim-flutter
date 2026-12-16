@@ -38,6 +38,10 @@ final _router = GoRouter(
     final auth = context.read<AuthProvider>();
     final loc  = state.uri.toString();
 
+    // Alamat root dengan tambahan query (mis. dari Instagram/iklan: /?utm_source=...&fbclid=...)
+    // tidak punya rute sendiri → arahkan ke beranda.
+    if (state.uri.path == '/' || state.uri.path.isEmpty) return '/home';
+
     // Masih loading â†’ tunggu (tidak redirect)
     if (auth.state == AuthState.unknown) return null;
 
