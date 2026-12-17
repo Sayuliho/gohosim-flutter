@@ -702,6 +702,12 @@ class _DurationRow extends StatelessWidget {
                               label: '${pkg.dailyQuotaGb % 1 == 0 ? pkg.dailyQuotaGb.toInt() : pkg.dailyQuotaGb}GB/hari',
                               color: AppTheme.cta,
                             ),
+                          if (pkg.unlimited && pkg.dailyQuotaGb <= 0)
+                            _SmallTag(
+                              icon: Icons.all_inclusive,
+                              label: 'Unlimited penuh',
+                              color: AppTheme.cta,
+                            ),
                           if (pkg.isRegional)
                             _SmallTag(
                               icon: Icons.public_outlined,
