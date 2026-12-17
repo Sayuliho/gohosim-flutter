@@ -197,7 +197,7 @@ class PackageDetailScreen extends StatelessWidget {
                     label: 'Tipe',
                     value: pkg.dailyQuotaGb > 0
                         ? 'Unlimited (${pkg.dailyQuotaGb % 1 == 0 ? pkg.dailyQuotaGb.toInt() : pkg.dailyQuotaGb}GB/hari)'
-                        : 'Unlimited (kuota harian tidak dibatasi supplier)',
+                        : 'Unlimited',
                   )
                 else
                   const _InfoRow(
