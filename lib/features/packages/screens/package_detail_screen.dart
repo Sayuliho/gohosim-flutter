@@ -241,6 +241,12 @@ class PackageDetailScreen extends StatelessWidget {
                       : '📋 Ikuti panduan aktivasi setelah eSIM terpasang',
                   multiLine: true,
                 ),
+                const _InfoRow(
+                  icon: Icons.hourglass_bottom_outlined,
+                  label: 'Batas Pasang',
+                  value: '⏳ Maksimal 30 hari setelah pembelian. Lewat dari itu eSIM bisa kedaluwarsa.',
+                  multiLine: true,
+                ),
                 _InfoRow(
                   icon: Icons.map_outlined,
                   label: 'Cakupan',

@@ -423,6 +423,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Pasang eSIM maksimal 30 hari setelah pembelian. Lewat dari itu, eSIM bisa kedaluwarsa dan tidak dapat dipasang lagi.',
+                    style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600, height: 1.4),
+                  ),
                 ],
               ),
             ),

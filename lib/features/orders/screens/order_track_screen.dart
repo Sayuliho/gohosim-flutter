@@ -235,7 +235,7 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
     switch (status) {
       case 'active':
         title = 'eSIM kamu siap';
-        sub = 'Pasang eSIM sebelum berangkat (butuh internet/WiFi). Aktifkan saat tiba di tujuan.';
+        sub = 'Pasang eSIM sebelum berangkat (butuh internet/WiFi). Aktifkan saat tiba di tujuan. Pasang eSIM maksimal 30 hari setelah pembelian. Lewat dari itu, eSIM bisa kedaluwarsa dan tidak dapat dipasang lagi.';
         icon = Icons.check_circle;
         color = AppTheme.success;
         break;
