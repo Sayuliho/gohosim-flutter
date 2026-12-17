@@ -705,7 +705,7 @@ class _DurationRow extends StatelessWidget {
                           if (pkg.unlimited && pkg.dailyQuotaGb <= 0)
                             _SmallTag(
                               icon: Icons.all_inclusive,
-                              label: 'Unlimited penuh',
+                              label: 'Unlimited',
                               color: AppTheme.cta,
                             ),
                           if (pkg.isRegional)
