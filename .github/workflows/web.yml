@@ -19,6 +19,8 @@ jobs:
         run: |
           rm -f build/web/.last_build_id
           find build/web -name "*.map" -delete
+      - name: Perkecil index.html
+        run: npx --yes html-minifier-terser@7.2.0 --collapse-whitespace --remove-comments --minify-css true --minify-js true -o build/web/index.html build/web/index.html
       - name: Deploy ke Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:

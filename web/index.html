@@ -33,8 +33,31 @@
 
   <!-- Meta Pixel -->
   <script>
-    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-    fbq('init','1145695235133788');fbq('track','PageView');
+    (function () {
+      var ID = '1145695235133788';
+      // Alamat pesanan berisi kunci rahasia (k=). Di halaman itu skrip Facebook tidak dimuat,
+      // event dikirim sebagai gambar dengan alamat yang sudah bersih.
+      if (/[?&]k=/.test(location.search)) {
+        window.fbq = function (cmd, ev, data, opt) {
+          if (cmd !== 'track') return;
+          var q = new URLSearchParams({ id: ID, ev: ev, dl: location.origin + location.pathname });
+          for (var n in data || {}) q.append('cd[' + n + ']', data[n]);
+          if (opt && opt.eventID) q.append('eid', opt.eventID);
+          ['_fbp', '_fbc'].forEach(function (c) {
+            var m = document.cookie.match('(?:^|; )' + c + '=([^;]*)');
+            if (m) q.append(c.slice(1), m[1]);
+          });
+          var img = new Image();
+          img.referrerPolicy = 'origin';
+          img.src = 'https://www.facebook.com/tr?' + q;
+        };
+        fbq('track', 'PageView');
+        return;
+      }
+      !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+      fbq.disablePushState = true; // jangan kirim otomatis saat alamat berubah di dalam aplikasi
+      fbq('init', ID); fbq('track', 'PageView');
+    })();
   </script>
   <!-- PostHog (tanpa rekaman layar, tanpa autocapture) -->
   <script>
