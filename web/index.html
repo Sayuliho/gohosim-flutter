@@ -36,6 +36,37 @@
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     fbq('init','1145695235133788');fbq('track','PageView');
   </script>
+  <!-- PostHog (tanpa rekaman layar, tanpa autocapture) -->
+  <script>
+    (function () {
+      var q = [], siap = false;
+      // Dipanggil dari Dart. Antre dulu kalau PostHog belum selesai dimuat.
+      window.gsTrack = function (nama, data) {
+        if (siap) posthog.capture(nama, data); else q.push([nama, data]);
+      };
+      if (location.hostname !== 'store.gohosim.com') return;
+      var s = document.createElement('script');
+      s.async = true; s.crossOrigin = 'anonymous';
+      s.src = 'https://us-assets.i.posthog.com/static/array.js';
+      s.onload = function () {
+        posthog.init('phc_pvu6GvAQASCRseXCHFakvyxABaKgZQR88FPzVBrmbgdw', {
+          api_host: 'https://us.i.posthog.com',
+          person_profiles: 'identified_only',
+          autocapture: false,
+          disable_session_recording: true,
+          capture_pageview: 'history_change',
+          // Kunci pesanan (?c=...&k=...) tidak boleh ikut terkirim.
+          before_send: function (ev) {
+            return ev && JSON.parse(JSON.stringify(ev).replace(/([?&](?:c|k)=)[^&#"\\]*/g, '$1x'));
+          }
+        });
+        siap = true;
+        q.forEach(function (e) { posthog.capture(e[0], e[1]); });
+        q = [];
+      };
+      document.head.appendChild(s);
+    })();
+  </script>
 </head>
 <body>
   <div id="splash"><div class="logo"><b>goho</b><i>SIM</i></div><div class="bar"></div></div>

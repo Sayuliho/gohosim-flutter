@@ -9,6 +9,7 @@ import '../../../shared/theme/app_theme.dart';
 import '../../../shared/widgets/flag_view.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/analytics/pixel.dart';
 
 // ── Supplier colors ───────────────────────────────────────────────────────────
 Color _supplierColor(String supplier) {
@@ -106,6 +107,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   @override
   void initState() {
     super.initState();
+    phTrack('lihat_paket', params: {'negara': widget.countryName});
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<PackagesProvider>().fetchPackages(widget.countryCode);
     });
