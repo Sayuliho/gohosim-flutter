@@ -372,8 +372,9 @@ class _HeroBannerCarouselState extends State<_HeroBannerCarousel> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        SizedBox(
-          height: 172,
+        LayoutBuilder(builder: (context, box) => SizedBox(
+          // Layar lebar: banner ikut membesar supaya gambar tidak terpotong jadi garis tipis.
+          height: box.maxWidth > 600 ? (box.maxWidth - 32) / 2.4 + 10 : 172,
           child: PageView.builder(
             controller: _ctrl,
             itemCount: _bannerSlides.length,
@@ -396,7 +397,7 @@ class _HeroBannerCarouselState extends State<_HeroBannerCarousel> {
               );
             },
           ),
-        ),
+        )),
         // Dots indicator
         const SizedBox(height: 8),
         Row(
@@ -579,18 +580,25 @@ class _PopularCountriesState extends State<_PopularCountries> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final c in _list)
-          _CountryCard(
-            flag: c[2],
-            name: c[1],
-            countryCode: c[0],
-            packageCount: _count(c[0]),
-            startPrice: _price(c[0]),
-          ),
-      ],
-    );
+    return LayoutBuilder(builder: (context, box) {
+      final columns = box.maxWidth > 600 ? 2 : 1;
+      final width = (box.maxWidth / columns).floorToDouble();
+      return Wrap(
+        children: [
+          for (final c in _list)
+            SizedBox(
+              width: width,
+              child: _CountryCard(
+                flag: c[2],
+                name: c[1],
+                countryCode: c[0],
+                packageCount: _count(c[0]),
+                startPrice: _price(c[0]),
+              ),
+            ),
+        ],
+      );
+    });
   }
 }
 

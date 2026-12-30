@@ -537,21 +537,28 @@ class _GroupSection extends StatelessWidget {
               BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 8, offset: const Offset(0, 2)),
             ],
           ),
-          child: Column(
-            children: items.asMap().entries.map((e) {
-              final idx = e.key;
-              final pkg = e.value;
-              final isLast = idx == items.length - 1;
-              return _DurationRow(
-                pkg: pkg,
-                idr: idr,
-                isLast: isLast,
-                countryName: countryName,
-                topupMode: topupMode,
-                topupOrderRef: topupOrderRef,
-              );
-            }).toList(),
-          ),
+          width: double.infinity,
+          child: LayoutBuilder(builder: (context, box) {
+            // Layar lebar: dua paket per baris.
+            final columns = box.maxWidth > 600 ? 2 : 1;
+            final width = (box.maxWidth / columns).floorToDouble();
+            final lastRowStart = ((items.length - 1) ~/ columns) * columns;
+            return Wrap(
+              children: items.asMap().entries.map((e) {
+                return SizedBox(
+                  width: width,
+                  child: _DurationRow(
+                    pkg: e.value,
+                    idr: idr,
+                    isLast: e.key >= lastRowStart,
+                    countryName: countryName,
+                    topupMode: topupMode,
+                    topupOrderRef: topupOrderRef,
+                  ),
+                );
+              }).toList(),
+            );
+          }),
         ),
       ],
     );

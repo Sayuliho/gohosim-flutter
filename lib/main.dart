@@ -1,5 +1,4 @@
-﻿import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -9,6 +8,7 @@ import 'core/models/package_model.dart';
 import 'core/providers/auth_provider.dart';
 import 'core/providers/packages_provider.dart';
 import 'shared/theme/app_theme.dart';
+import 'shared/widgets/page_frame.dart';
 
 import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/register_screen.dart';
@@ -60,20 +60,22 @@ final _router = GoRouter(
   routes: [
     // Rute root eksplisit: /?utm_source=...&fbclid=... (link IG/iklan) langsung ke beranda
     GoRoute(path: '/', redirect: (_, __) => '/home'),
-    GoRoute(path: '/login',           builder: (_, __) => const LoginScreen()),
-    GoRoute(path: '/register',        builder: (_, __) => const RegisterScreen()),
-    GoRoute(path: '/forgot-password', builder: (_, __) => const ForgotPasswordScreen()),
+    GoRoute(path: '/login',           builder: (_, __) => const PageFrame(child: LoginScreen())),
+    GoRoute(path: '/register',        builder: (_, __) => const PageFrame(child: RegisterScreen())),
+    GoRoute(path: '/forgot-password', builder: (_, __) => const PageFrame(child: ForgotPasswordScreen())),
     GoRoute(path: '/home',     builder: (_, __) => const HomeScreen()),
-    GoRoute(path: '/my-esims',    builder: (_, __) => const MyEsimsScreen()),
-    GoRoute(path: '/esim-check', builder: (_, __) => const EsimCheckScreen()),
-    GoRoute(path: '/profile',  builder: (_, __) => const ProfileScreen()),
+    GoRoute(path: '/my-esims',    builder: (_, __) => const PageFrame(child: MyEsimsScreen())),
+    GoRoute(path: '/esim-check', builder: (_, __) => const PageFrame(child: EsimCheckScreen())),
+    GoRoute(path: '/profile',  builder: (_, __) => const PageFrame(child: ProfileScreen())),
 
     // Halaman pesanan tanpa login: /pesanan?c=CART-XXXX&k=KUNCI
     GoRoute(
       path: '/pesanan',
-      builder: (_, state) => OrderTrackScreen(
-        cart: state.uri.queryParameters['c'] ?? '',
-        accessKey: state.uri.queryParameters['k'] ?? '',
+      builder: (_, state) => PageFrame(
+        child: OrderTrackScreen(
+          cart: state.uri.queryParameters['c'] ?? '',
+          accessKey: state.uri.queryParameters['k'] ?? '',
+        ),
       ),
     ),
 
@@ -82,12 +84,15 @@ final _router = GoRouter(
       path: '/packages',
       builder: (_, state) {
         final extra = state.extra as Map<String, dynamic>?;
-        return CountryPickerScreen(
-          preselectedCode: state.uri.queryParameters['country'],
-          preselectedName: state.uri.queryParameters['name'],
-          topupMode: extra?['topupMode'] == true,
-          topupOrderRef: extra?['topupOrderRef'] as String?,
-          topupSupplier: extra?['topupSupplier'] as String?,
+        return PageFrame(
+          maxWidth: 640,
+          child: CountryPickerScreen(
+            preselectedCode: state.uri.queryParameters['country'],
+            preselectedName: state.uri.queryParameters['name'],
+            topupMode: extra?['topupMode'] == true,
+            topupOrderRef: extra?['topupOrderRef'] as String?,
+            topupSupplier: extra?['topupSupplier'] as String?,
+          ),
         );
       },
     ),
@@ -115,7 +120,7 @@ final _router = GoRouter(
         final pkg   = extra?['package'] as EsimPackage?;
         final name  = extra?['countryName'] as String? ?? '';
         if (pkg == null) return const HomeScreen();
-        return PackageDetailScreen(pkg: pkg, countryName: name);
+        return PageFrame(child: PackageDetailScreen(pkg: pkg, countryName: name));
       },
     ),
 
@@ -127,7 +132,7 @@ final _router = GoRouter(
         final pkg   = extra?['package'] as EsimPackage?;
         final name  = extra?['countryName'] as String? ?? '';
         if (pkg == null) return const HomeScreen(); // fallback
-        return CheckoutScreen(package: pkg, countryName: name);
+        return PageFrame(child: CheckoutScreen(package: pkg, countryName: name));
       },
     ),
   ],
@@ -149,31 +154,12 @@ class GohoSimApp extends StatelessWidget {
         theme: AppTheme.light,
         routerConfig: _router,
         debugShowCheckedModeBanner: false,
-        // Di web dengan layar lebar (PC), isi toko dibatasi selebar HP dan diletakkan di tengah.
+        // Di web layar lebar (PC): halaman belanja sampai 960 px, halaman formulir tetap selebar HP
+        // (lihat PageFrame di rute masing-masing).
         builder: (context, child) {
-          if (AppConfig.updateRequired) return const UpdateRequiredScreen();
-          final mq = MediaQuery.of(context);
-          if (!kIsWeb || mq.size.width <= 600 || child == null) return child ?? const SizedBox.shrink();
-          const w = 480.0;
-          return ColoredBox(
-            color: const Color(0xFFE6ECEF),
-            child: Center(
-              child: SizedBox(
-                width: w,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    boxShadow: [BoxShadow(color: Color(0x22000000), blurRadius: 24)],
-                  ),
-                  child: ClipRect(
-                    child: MediaQuery(
-                      data: mq.copyWith(size: Size(w, mq.size.height)),
-                      child: child,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
+          if (AppConfig.updateRequired) return const PageFrame(child: UpdateRequiredScreen());
+          if (child == null) return const SizedBox.shrink();
+          return PageFrame(maxWidth: 960, child: child);
         },
       ),
     );
