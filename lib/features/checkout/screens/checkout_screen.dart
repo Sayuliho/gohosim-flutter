@@ -631,15 +631,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ]);
 
   // Nama yang dilihat pembeli. Kode/nama supplier tidak boleh tampil.
-  String _variantName(PackageVariant v) {
-    const hidden = {'', 'EC', 'EA', 'IR', 'ESIMCARD', 'ESIM ACCESS', 'IROAMLY'};
-    bool ok(String s) => !hidden.contains(s.trim().toUpperCase());
-    // Label yang isinya cuma kecepatan tidak dipakai: sudah ada di badge.
-    final speedOnly = RegExp(r'^[345]G( */ *[345]G)*$').hasMatch(v.label.trim());
-    if (ok(v.label) && !speedOnly) return v.label;
-    final operators = v.operators.where(ok).toSet();
-    if (operators.isNotEmpty) return operators.join(' / ');
-    return 'Standar'; // kecepatan sudah tampil di badge
+  // Judul pilihan biasa (non-premium). Daftar operator tidak dipakai sebagai
+  // judul karena sudah tampil di keterangan di bawahnya.
+  String _regularName(EsimPackage item) {
+    final choices = _choices;
+    final main = _itemOf(choices.first);
+    final isMain = item.priceIdr == main.priceIdr &&
+        item.durationDays == main.durationDays &&
+        _operatorNames(item).join() == _operatorNames(main).join();
+    final cheapest = choices.every((c) {
+      final other = _itemOf(c);
+      return isMain
+          ? item.priceIdr <= other.priceIdr
+          : item.priceIdr <= other.priceIdr && item.priceIdr < main.priceIdr;
+    });
+    if (cheapest) return 'Paling Hemat';
+    if (isMain) return 'Reguler';
+    final operators = _operatorNames(item);
+    return operators.isEmpty || operators.length > 2
+        ? 'Pilihan Lain'
+        : operators.join(' / ');
   }
 
   // ── Pilihan paket/operator + keterangannya ────────────────────
@@ -802,14 +813,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final active =
         identical(_selPkg, p) && _selectedVariant?.code == v?.code;
     final item = v == null ? p : p.withVariant(v);
-    final operators = _operatorNames(item);
     final String name;
-    if (v != null) {
-      name = '${v.isPremium ? '⭐ ' : ''}${_variantName(v)}';
-    } else if (p.premiumTier.isNotEmpty) {
+    if (v != null && v.isPremium) {
+      name = '⭐ ${v.label}';
+    } else if (v == null && p.premiumTier.isNotEmpty) {
       name = '⭐ ${p.premiumTier}';
     } else {
-      name = operators.isEmpty ? 'Standar' : operators.join(' / ');
+      name = _regularName(item);
     }
 
     return Material(
