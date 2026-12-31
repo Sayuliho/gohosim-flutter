@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -168,6 +170,15 @@ class _PackagesScreenState extends State<PackagesScreen> {
     return list.length;
   }
 
+  // Web: kembali ke halaman pertama di gohosim.com. Aplikasi: pilih negara.
+  void _openHomepage() {
+    if (kIsWeb) {
+      launchUrl(Uri.parse('https://gohosim.com/'), webOnlyWindowName: '_self');
+    } else {
+      context.go('/packages');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider    = context.watch<PackagesProvider>();
@@ -213,8 +224,8 @@ class _PackagesScreenState extends State<PackagesScreen> {
         onDetail: (p) => context.push('/package-detail',
             extra: {'package': p, 'countryName': widget.countryName}),
         onRetry: () => provider.fetchPackages(widget.countryCode),
-        onHome: () => context.go('/home'),
-        onAllCountries: () => context.go('/packages'),
+        onHome: _openHomepage,
+        onAllCountries: _openHomepage,
       );
     }
 

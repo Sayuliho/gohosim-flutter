@@ -367,6 +367,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
+  // Web: kembali ke halaman pertama di gohosim.com. Aplikasi: beranda.
+  void _openHomepage() {
+    if (kIsWeb) {
+      launchUrl(Uri.parse('https://gohosim.com/'), webOnlyWindowName: '_self');
+    } else {
+      context.go('/home');
+    }
+  }
+
   Widget _header() => Container(
         decoration: const BoxDecoration(
           color: Colors.white,
@@ -379,7 +388,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(children: [
                 InkWell(
-                  onTap: () => context.go('/home'),
+                  onTap: _openHomepage,
                   child: Image.asset('assets/images/wordmark.webp',
                       height: 30,
                       errorBuilder: (_, __, ___) => const Text('GohoSIM',
@@ -391,7 +400,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const Spacer(),
                 TextButton.icon(
                   onPressed: () =>
-                      context.canPop() ? context.pop() : context.go('/home'),
+                      context.canPop() ? context.pop() : _openHomepage(),
                   icon: const Icon(Icons.arrow_back, size: 18, color: _sea),
                   label: const Text('Ubah paket',
                       style:
@@ -634,15 +643,47 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   // ── Pilihan paket/operator + keterangannya ────────────────────
-  List<(EsimPackage, PackageVariant?)> get _choices => [
-        for (final p in widget.options.isEmpty
-            ? [widget.package]
-            : widget.options)
-          if (p.hasVariants)
-            for (final v in p.variants) (p, v)
-          else
-            (p, null),
-      ];
+  // Paling banyak dua: paket yang dipilih di daftar, ditambah satu pilihan
+  // lain termurah yang memberi sesuatu yang berbeda.
+  List<(EsimPackage, PackageVariant?)> get _choices {
+    final PackageVariant? first = widget.package.hasVariants
+        ? widget.package.variants.firstWhere(
+            (v) => v.isDefault,
+            orElse: () => widget.package.variants.first,
+          )
+        : null;
+    final main = (widget.package, first);
+    final others = <(EsimPackage, PackageVariant?)>[
+      for (final p in widget.options.isEmpty ? [widget.package] : widget.options)
+        if (p.hasVariants)
+          for (final v in p.variants) (p, v)
+        else
+          (p, null),
+    ]
+        .where((c) =>
+            !(identical(c.$1, widget.package) && c.$2?.code == first?.code) &&
+            _isUseful(_itemOf(c), _itemOf(main)))
+        .toList()
+      ..sort((a, b) => _itemOf(a).priceIdr.compareTo(_itemOf(b).priceIdr));
+    return [main, ...others.take(1)];
+  }
+
+  EsimPackage _itemOf((EsimPackage, PackageVariant?) c) =>
+      c.$2 == null ? c.$1 : c.$1.withVariant(c.$2!);
+
+  // Layak ditawarkan: lebih murah, masa aktif lebih lama, jaringan lebih bagus,
+  // premium, atau ada operator yang tidak dimiliki pilihan utama.
+  bool _isUseful(EsimPackage other, EsimPackage main) {
+    int network(EsimPackage p) => p.speed.toUpperCase().contains('5G') ? 2 : 1;
+    Set<String> operators(EsimPackage p) =>
+        _operatorNames(p).map((n) => n.toUpperCase()).toSet();
+    return other.priceIdr < main.priceIdr ||
+        other.durationDays > main.durationDays ||
+        network(other) > network(main) ||
+        (other.premiumTier.isNotEmpty &&
+            other.premiumTier != main.premiumTier) ||
+        operators(other).difference(operators(main)).isNotEmpty;
+  }
 
   // Nama operator tanpa kode supplier.
   List<String> _operatorNames(EsimPackage p) {
