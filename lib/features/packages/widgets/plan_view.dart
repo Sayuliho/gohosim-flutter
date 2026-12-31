@@ -81,8 +81,10 @@ class _PlanViewState extends State<PlanView> {
     final unlimited = (_unlimited && hasUnlimited) || !hasFixed;
     final pool = widget.packages.where((p) => p.unlimited == unlimited).toList();
     final durations = pool.map((p) => p.durationDays).toSet().toList()..sort();
-    final days =
-        durations.contains(_days) || durations.isEmpty ? _days : durations.first;
+    // Pertama dibuka: masa aktif dari paket termurah, supaya harga awal paling rendah.
+    final days = durations.contains(_days) || pool.isEmpty
+        ? _days
+        : pool.reduce((a, b) => b.priceIdr < a.priceIdr ? b : a).durationDays;
     final inDays = pool.where((p) => p.durationDays == days).toList();
     final sizes = inDays.map(_sizeOf).toSet().toList()..sort();
     final size = sizes.contains(_size) || sizes.isEmpty ? _size : sizes.first;
