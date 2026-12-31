@@ -243,7 +243,7 @@ class _PlanViewState extends State<PlanView> {
                     () => setState(() { _days = d; _sel = null; _open = null; })),
             ]),
             _heading('Pilih kuota'),
-            for (final g in groups) _planGroup(g, unlimited, days, chosen),
+            for (final g in groups) _planGroup(g, unlimited, chosen),
           ],
         ],
       ));
@@ -575,8 +575,8 @@ class _PlanViewState extends State<PlanView> {
     );
   }
 
-  Widget _planGroup(List<EsimPackage> options, bool unlimited, int days,
-      EsimPackage chosen) {
+  Widget _planGroup(
+      List<EsimPackage> options, bool unlimited, EsimPackage chosen) {
     final active = options.contains(chosen);
     final shown = active ? chosen : options.first;
     final size = _sizeOf(options.first);
@@ -612,15 +612,18 @@ class _PlanViewState extends State<PlanView> {
                           style: const TextStyle(
                               fontWeight: FontWeight.bold, color: _ink)),
                       const SizedBox(height: 4),
-                      _details(shown, [
-                        if (shown.premiumTier.isNotEmpty)
-                          '⭐ ${shown.premiumTier}',
-                        if (shown.durationDays != days)
-                          'masa aktif ${shown.durationDays} hari',
-                        if (options.length > 1)
-                          expanded
-                              ? 'ketuk untuk menutup'
-                              : '${options.length} pilihan harga',
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        _badge(shown.speed, shown.supplier),
+                        // Panah: ada lebih dari satu pilihan di baris ini.
+                        if (options.length > 1) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                              expanded
+                                  ? Icons.keyboard_arrow_up
+                                  : Icons.keyboard_arrow_down,
+                              size: 20,
+                              color: _muted),
+                        ],
                       ]),
                     ],
                   ),
