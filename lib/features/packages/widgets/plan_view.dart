@@ -85,6 +85,7 @@ class _PlanViewState extends State<PlanView> {
   double _size = -1;
   int _days = -1;
   EsimPackage? _sel; // pilihan pembeli
+  double? _open; // kuota yang pilihannya sedang dibuka
 
   double _sizeOf(EsimPackage p) => p.unlimited ? p.dailyQuotaGb : p.dataGb;
 
@@ -220,16 +221,16 @@ class _PlanViewState extends State<PlanView> {
             _wrap([
               if (hasFixed)
                 _choice('Kuota tetap', null, !unlimited,
-                    () => setState(() { _unlimited = false; _sel = null; })),
+                    () => setState(() { _unlimited = false; _sel = null; _open = null; })),
               if (hasUnlimited)
                 _choice('Unlimited', null, unlimited,
-                    () => setState(() { _unlimited = true; _sel = null; })),
+                    () => setState(() { _unlimited = true; _sel = null; _open = null; })),
             ]),
             _heading('Masa aktif'),
             _wrap([
               for (final d in durations)
                 _choice('$d hari', null, d == days,
-                    () => setState(() { _days = d; _sel = null; })),
+                    () => setState(() { _days = d; _sel = null; _open = null; })),
             ]),
             _heading('Pilih kuota'),
             for (final g in groups) _planGroup(g, unlimited, days, chosen),
@@ -493,7 +494,9 @@ class _PlanViewState extends State<PlanView> {
       EsimPackage chosen) {
     final active = options.contains(chosen);
     final shown = active ? chosen : options.first;
-    final expanded = active && options.length > 1;
+    final size = _sizeOf(options.first);
+    // Pilihan baru terlihat setelah barisnya diklik.
+    final expanded = active && options.length > 1 && _open == size;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
@@ -507,7 +510,10 @@ class _PlanViewState extends State<PlanView> {
         clipBehavior: Clip.antiAlias,
         child: Column(children: [
           InkWell(
-            onTap: () => _select(shown),
+            onTap: () {
+              _select(shown);
+              setState(() => _open = expanded ? null : size);
+            },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(children: [
@@ -525,8 +531,10 @@ class _PlanViewState extends State<PlanView> {
                         if (shown.durationDays != days)
                           'masa aktif ${shown.durationDays} hari',
                         _operators(shown),
-                        if (options.length > 1 && !expanded)
-                          '${options.length} pilihan',
+                        if (options.length > 1)
+                          expanded
+                              ? 'tutup pilihan ▴'
+                              : '${options.length} pilihan ▾',
                       ]),
                     ],
                   ),
@@ -538,46 +546,57 @@ class _PlanViewState extends State<PlanView> {
           ),
           if (expanded)
             Padding(
-              padding: const EdgeInsets.fromLTRB(46, 0, 10, 10),
-              child: Column(children: [
-                for (final p in options)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Material(
-                      color: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(
-                            color: p == chosen ? AppTheme.primary : _line),
-                      ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () => _select(p),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 9),
-                          child: Row(children: [
-                            _radio(p == chosen, 17),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: _details(p, [
-                                '${p.durationDays} hari',
-                                _operators(p),
-                              ]),
-                            ),
-                            const SizedBox(width: 8),
-                            _price(p.priceIdr, 14),
-                          ]),
-                        ),
-                      ),
-                    ),
-                  ),
-              ]),
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: LayoutBuilder(builder: (_, box) {
+                final columns = box.maxWidth >= 480 ? 3 : 2;
+                final width = (box.maxWidth - 9 * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: 9,
+                  runSpacing: 9,
+                  children: [
+                    for (final p in options)
+                      SizedBox(width: width, child: _optionBox(p, p == chosen)),
+                  ],
+                );
+              }),
             ),
         ]),
       ),
     );
   }
+
+  Widget _optionBox(EsimPackage p, bool active) => Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+              color: active ? AppTheme.primary : const Color(0xFFD5E1E6),
+              width: active ? 2 : 1),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _select(p),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _details(p, ['${p.durationDays} hari']),
+                if (_operators(p).isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(_operators(p),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11, color: _muted)),
+                ],
+                const SizedBox(height: 6),
+                _price(p.priceIdr, 15),
+              ],
+            ),
+          ),
+        ),
+      );
 
   Widget _coverageTabs() => _wrap([
         _choice(widget.countryName, null, !_regional,
