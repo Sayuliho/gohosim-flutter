@@ -1,4 +1,6 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -53,7 +55,9 @@ final _router = GoRouter(
     if (needsAuth && !loggedIn) return '/login?from=${Uri.encodeComponent(loc)}';
 
     // Sudah login, jangan balik ke login/register
-    if (loggedIn && (loc == '/login' || loc == '/register')) return '/home';
+    if (loggedIn && (loc == '/login' || loc == '/register')) {
+      return kIsWeb ? '/my-esims' : '/home';
+    }
 
     return null;
   },
@@ -63,7 +67,12 @@ final _router = GoRouter(
     GoRoute(path: '/login',           builder: (_, __) => const PageFrame(child: LoginScreen())),
     GoRoute(path: '/register',        builder: (_, __) => const PageFrame(child: RegisterScreen())),
     GoRoute(path: '/forgot-password', builder: (_, __) => const PageFrame(child: ForgotPasswordScreen())),
-    GoRoute(path: '/home',     builder: (_, __) => const PageFrame(maxWidth: 960, child: HomeScreen())),
+    GoRoute(
+      path: '/home',
+      builder: (_, __) => kIsWeb
+          ? const ToHomepage()
+          : const PageFrame(maxWidth: 960, child: HomeScreen()),
+    ),
     GoRoute(path: '/my-esims',    builder: (_, __) => const PageFrame(child: MyEsimsScreen())),
     GoRoute(path: '/esim-check', builder: (_, __) => const PageFrame(child: EsimCheckScreen())),
     GoRoute(path: '/profile',  builder: (_, __) => const PageFrame(child: ProfileScreen())),
@@ -136,7 +145,9 @@ final _router = GoRouter(
         final extra = state.extra as Map<String, dynamic>?;
         final pkg   = extra?['package'] as EsimPackage?;
         final name  = extra?['countryName'] as String? ?? '';
-        if (pkg == null) return const HomeScreen(); // fallback
+        if (pkg == null) { // fallback, mis. halaman dimuat ulang
+          return kIsWeb ? const ToHomepage() : const HomeScreen();
+        }
         final options = extra?['options'] as List<EsimPackage>? ?? const [];
         return CheckoutScreen(
             package: pkg, options: options, countryName: name);
@@ -171,4 +182,24 @@ class GohoSimApp extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Web: halaman depan toko digantikan homepage di gohosim.com.
+class ToHomepage extends StatefulWidget {
+  const ToHomepage({super.key});
+
+  @override
+  State<ToHomepage> createState() => _ToHomepageState();
+}
+
+class _ToHomepageState extends State<ToHomepage> {
+  @override
+  void initState() {
+    super.initState();
+    launchUrl(Uri.parse('https://gohosim.com/'), webOnlyWindowName: '_self');
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Center(child: CircularProgressIndicator()));
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -35,7 +36,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) {
       setState(() => _loading = false);
       if (ok) {
-        context.go('/home');
+        context.go(kIsWeb ? '/my-esims' : '/home');
       }
     }
   }

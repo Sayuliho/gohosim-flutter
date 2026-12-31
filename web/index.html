@@ -4,6 +4,12 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <!-- Halaman depan sekarang di gohosim.com. Parameter iklan (utm, fbclid) ikut dibawa. -->
+  <script>
+    if (location.pathname === '/' || location.pathname === '/home') {
+      location.replace('https://gohosim.com/' + location.search);
+    }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Beli eSIM roaming untuk traveling ke 190+ negara. Aktif instan, tanpa ganti kartu, bayar pakai QRIS, VA, atau e-wallet.">
   <meta name="theme-color" content="#00B4A8">
