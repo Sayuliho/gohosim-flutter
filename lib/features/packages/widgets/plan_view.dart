@@ -96,7 +96,7 @@ class _PlanViewState extends State<PlanView> {
     return v > 0 ? '${_num(v)} GB/hari' : 'Tanpa batas';
   }
 
-  // Nama operator untuk pembeli; kode/nama supplier tidak ditampilkan.
+  // Nama operator untuk jendela detail: dirapikan dan tanpa kode supplier.
   String _operators(EsimPackage p) {
     const hidden = {'', 'EC', 'EA', 'IR', 'ESIMCARD', 'ESIM ACCESS', 'IROAMLY'};
     var names = p.operators;
@@ -109,15 +109,15 @@ class _PlanViewState extends State<PlanView> {
         }
       }
     }
-    return names
-        .where((o) => !hidden.contains(o.trim().toUpperCase()))
-        .toSet()
-        .join(' / ');
-  }
-
-  String _network(EsimPackage p) {
-    final names = _operators(p);
-    return names.isNotEmpty ? names : p.speed;
+    final result = <String, String>{};
+    for (final part in names.expand((n) => n.split('/'))) {
+      var name = part.trim();
+      if (hidden.contains(name.toUpperCase())) continue;
+      if (name.toLowerCase() == 'au') name = 'KDDI';
+      if (name.toUpperCase() == 'SOFTBANK') name = 'SoftBank';
+      result.putIfAbsent(name.toUpperCase(), () => name);
+    }
+    return result.values.join(', ');
   }
 
   /// Satu kelompok per kuota. Isinya paket dengan masa aktif yang dipilih,
@@ -244,12 +244,6 @@ class _PlanViewState extends State<PlanView> {
             ]),
             _heading('Pilih kuota'),
             for (final g in groups) _planGroup(g, unlimited, days, chosen),
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: () => widget.onDetail(chosen),
-              child: const Text('Lihat detail paket',
-                  style: TextStyle(color: _sea, fontWeight: FontWeight.w600)),
-            ),
           ],
         ],
       ));
@@ -267,7 +261,7 @@ class _PlanViewState extends State<PlanView> {
                 const SizedBox(height: 12),
                 _row('Destinasi', widget.countryName),
                 _row('Paket', label),
-                _row('Jaringan', _network(chosen)),
+                _row('Jaringan', chosen.speed),
                 if (chosen.premiumTier.isNotEmpty)
                   _row('Premium', chosen.premiumTier),
                 _row('Hotspot', chosen.hotspot ? 'Bisa' : 'Tidak'),
@@ -502,6 +496,85 @@ class _PlanViewState extends State<PlanView> {
         ],
       );
 
+  Widget _detailLink(EsimPackage p) => InkWell(
+        onTap: () => _showDetail(p),
+        borderRadius: BorderRadius.circular(8),
+        child: const Padding(
+          padding: EdgeInsets.fromLTRB(8, 6, 0, 2),
+          child: Text('Detail',
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: _sea,
+                  decoration: TextDecoration.underline)),
+        ),
+      );
+
+  void _showDetail(EsimPackage p) {
+    final operators = _operators(p);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      constraints: const BoxConstraints(maxWidth: 560),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                  '${widget.countryName} · ${_sizeLabel(p.unlimited, _sizeOf(p))}',
+                  style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: _ink)),
+              const SizedBox(height: 10),
+              _row('Masa aktif', '${p.durationDays} hari'),
+              _row('Jaringan', p.speed),
+              if (operators.isNotEmpty) _row('Operator', operators),
+              _row('Hotspot', p.hotspot ? 'Bisa' : 'Tidak'),
+              if (p.premiumTier.isNotEmpty) _row('Premium', p.premiumTier),
+              if (p.fup.isNotEmpty) _row('Batas wajar (FUP)', p.fup),
+              if (p.shelfDays > 0)
+                _row('Pasang sebelum', '${p.shelfDays} hari sejak pembelian'),
+              const Divider(color: _line, height: 24),
+              Row(children: [
+                const Text('Harga', style: TextStyle(color: _muted)),
+                const Spacer(),
+                _price(p.priceIdr, 22),
+              ]),
+              const SizedBox(height: 14),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(sheet);
+                  _select(p);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.cta,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                child: const Text('Pilih paket ini',
+                    style:
+                        TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(sheet),
+                child: const Text('Tutup', style: TextStyle(color: _muted)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _planGroup(List<EsimPackage> options, bool unlimited, int days,
       EsimPackage chosen) {
     final active = options.contains(chosen);
@@ -544,7 +617,6 @@ class _PlanViewState extends State<PlanView> {
                           '⭐ ${shown.premiumTier}',
                         if (shown.durationDays != days)
                           'masa aktif ${shown.durationDays} hari',
-                        _operators(shown),
                         if (options.length > 1)
                           expanded
                               ? 'ketuk untuk menutup'
@@ -554,7 +626,13 @@ class _PlanViewState extends State<PlanView> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                _price(shown.priceIdr, 16),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _price(shown.priceIdr, 16),
+                    _detailLink(shown),
+                  ],
+                ),
               ]),
             ),
           ),
@@ -612,15 +690,11 @@ class _PlanViewState extends State<PlanView> {
                           fontWeight: FontWeight.bold,
                           color: _ink)),
                 ],
-                if (_operators(p).isNotEmpty) ...[
-                  const SizedBox(height: 5),
-                  Text(_operators(p),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, color: _muted)),
-                ],
                 const SizedBox(height: 6),
-                _price(p.priceIdr, 15),
+                Row(children: [
+                  Expanded(child: _price(p.priceIdr, 15)),
+                  _detailLink(p),
+                ]),
               ],
             ),
           ),
