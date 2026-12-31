@@ -63,7 +63,7 @@ final _router = GoRouter(
     GoRoute(path: '/login',           builder: (_, __) => const PageFrame(child: LoginScreen())),
     GoRoute(path: '/register',        builder: (_, __) => const PageFrame(child: RegisterScreen())),
     GoRoute(path: '/forgot-password', builder: (_, __) => const PageFrame(child: ForgotPasswordScreen())),
-    GoRoute(path: '/home',     builder: (_, __) => const HomeScreen()),
+    GoRoute(path: '/home',     builder: (_, __) => const PageFrame(maxWidth: 960, child: HomeScreen())),
     GoRoute(path: '/my-esims',    builder: (_, __) => const PageFrame(child: MyEsimsScreen())),
     GoRoute(path: '/esim-check', builder: (_, __) => const PageFrame(child: EsimCheckScreen())),
     GoRoute(path: '/profile',  builder: (_, __) => const PageFrame(child: ProfileScreen())),
@@ -102,13 +102,18 @@ final _router = GoRouter(
       path: '/packages/:code',
       builder: (_, state) {
         final extra = state.extra as Map<String, dynamic>?;
-        return PackagesScreen(
+        final screen = PackagesScreen(
           countryCode: state.pathParameters['code']!,
           countryName: state.uri.queryParameters['name'] ?? state.pathParameters['code']!,
           topupMode: extra?['topupMode'] == true,
           topupOrderRef: extra?['topupOrderRef'] as String?,
           topupSupplier: extra?['topupSupplier'] as String?,
         );
+        // Halaman paket selebar layar; mode topup tetap sempit.
+        if (extra?['topupMode'] == true) {
+          return PageFrame(maxWidth: 640, child: screen);
+        }
+        return screen;
       },
     ),
 
@@ -154,12 +159,12 @@ class GohoSimApp extends StatelessWidget {
         theme: AppTheme.light,
         routerConfig: _router,
         debugShowCheckedModeBanner: false,
-        // Di web layar lebar (PC): halaman belanja sampai 960 px, halaman formulir tetap selebar HP
-        // (lihat PageFrame di rute masing-masing).
+        // Lebar halaman di web diatur per rute (lihat PageFrame).
+        // Halaman paket memakai lebar penuh.
         builder: (context, child) {
           if (AppConfig.updateRequired) return const PageFrame(child: UpdateRequiredScreen());
           if (child == null) return const SizedBox.shrink();
-          return PageFrame(maxWidth: 960, child: child);
+          return child;
         },
       ),
     );

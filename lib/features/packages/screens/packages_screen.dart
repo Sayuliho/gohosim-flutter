@@ -10,6 +10,7 @@ import '../../../shared/widgets/flag_view.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/analytics/pixel.dart';
+import '../widgets/plan_view.dart';
 
 // ── Supplier colors ───────────────────────────────────────────────────────────
 Color _supplierColor(String supplier) {
@@ -187,6 +188,32 @@ class _PackagesScreenState extends State<PackagesScreen> {
         : _coverage == 'regional' && !isLoading && !hasError
             ? '${bundles.length} area'
             : null;
+
+    // Pembelian biasa memakai tampilan pilih-paket; mode topup tetap daftar.
+    if (!widget.topupMode) {
+      return PlanView(
+        countryCode: widget.countryCode,
+        countryName: widget.countryName,
+        flag: widget.countryFlag ?? _flagEmoji(widget.countryCode.toUpperCase()),
+        packages: singlePkgs.where((p) => p.isVisible).toList(),
+        loading: provider.loading,
+        error: provider.error,
+        bundleCount: bundles.length,
+        bundles: _BundleListView(
+          bundles: bundles,
+          idr: _idr,
+          countryName: widget.countryName,
+        ),
+        price: (v) => _idr.format(v),
+        onBuy: (p) => context.push('/checkout',
+            extra: {'package': p, 'countryName': widget.countryName}),
+        onDetail: (p) => context.push('/package-detail',
+            extra: {'package': p, 'countryName': widget.countryName}),
+        onRetry: () => provider.fetchPackages(widget.countryCode),
+        onHome: () => context.go('/home'),
+        onAllCountries: () => context.go('/packages'),
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppTheme.bgLight,
