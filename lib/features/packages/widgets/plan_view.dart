@@ -99,7 +99,17 @@ class _PlanViewState extends State<PlanView> {
   // Nama operator untuk pembeli; kode/nama supplier tidak ditampilkan.
   String _operators(EsimPackage p) {
     const hidden = {'', 'EC', 'EA', 'IR', 'ESIMCARD', 'ESIM ACCESS', 'IROAMLY'};
-    return p.operators
+    var names = p.operators;
+    // Paket bervarian menyimpan operatornya di varian yang harganya sama.
+    if (names.isEmpty) {
+      for (final v in p.variants) {
+        if (v.priceIdr == p.priceIdr) {
+          names = v.operators;
+          break;
+        }
+      }
+    }
+    return names
         .where((o) => !hidden.contains(o.trim().toUpperCase()))
         .toSet()
         .join(' / ');
@@ -258,6 +268,8 @@ class _PlanViewState extends State<PlanView> {
                 _row('Destinasi', widget.countryName),
                 _row('Paket', label),
                 _row('Jaringan', _network(chosen)),
+                if (chosen.premiumTier.isNotEmpty)
+                  _row('Premium', chosen.premiumTier),
                 _row('Hotspot', chosen.hotspot ? 'Bisa' : 'Tidak'),
                 const Divider(color: _line, height: 24),
                 Row(children: [
@@ -528,6 +540,8 @@ class _PlanViewState extends State<PlanView> {
                               fontWeight: FontWeight.bold, color: _ink)),
                       const SizedBox(height: 4),
                       _details(shown, [
+                        if (shown.premiumTier.isNotEmpty)
+                          '⭐ ${shown.premiumTier}',
                         if (shown.durationDays != days)
                           'masa aktif ${shown.durationDays} hari',
                         _operators(shown),
@@ -556,7 +570,10 @@ class _PlanViewState extends State<PlanView> {
                   runSpacing: 9,
                   children: [
                     for (final p in options)
-                      SizedBox(width: width, child: _optionBox(p, p == chosen)),
+                      SizedBox(
+                          width: width,
+                          child: _optionBox(p, p == chosen,
+                              options.any((o) => o.premiumTier.isNotEmpty))),
                   ],
                 );
               }),
@@ -566,7 +583,7 @@ class _PlanViewState extends State<PlanView> {
     );
   }
 
-  Widget _optionBox(EsimPackage p, bool active) => Material(
+  Widget _optionBox(EsimPackage p, bool active, bool compare) => Material(
         color: Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -584,6 +601,17 @@ class _PlanViewState extends State<PlanView> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _details(p, ['${p.durationDays} hari']),
+                if (compare) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                      p.premiumTier.isNotEmpty
+                          ? '⭐ ${p.premiumTier}'
+                          : 'Standar',
+                      style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: _ink)),
+                ],
                 if (_operators(p).isNotEmpty) ...[
                   const SizedBox(height: 5),
                   Text(_operators(p),

@@ -71,6 +71,7 @@ class EsimPackage {
   final String speed;          // 4G / 5G
   final bool hotspot;
   final bool isPremium;        // badge ⭐
+  final String premiumTier;    // "Non-HK IP", "MY IP", "IIJ" (kosong = standar)
   final double dailyQuotaGb;  // kuota per hari untuk unlimited (0 = full unlimited)
   final String coverageType;  // 'single' | 'regional'
   final List<String> supportedCountries; // ISO codes untuk regional bundles
@@ -105,6 +106,7 @@ class EsimPackage {
     required this.speed,
     required this.hotspot,
     required this.isPremium,
+    this.premiumTier = '',
     this.dailyQuotaGb = 0,
     this.coverageType = 'single',
     this.supportedCountries = const [],
@@ -166,6 +168,7 @@ class EsimPackage {
       speed: j['speed'] ?? '4G',
       hotspot: j['hotspot'] == true,
       isPremium: j['is_premium'] == true,
+      premiumTier: (j['premium_tier'] ?? '').toString(),
       dailyQuotaGb: ((j['daily_quota_gb'] ?? j['dailyQuotaGb'] ?? 0) as num).toDouble(),
       coverageType: coverageType,
       supportedCountries: countries,
@@ -200,6 +203,7 @@ class EsimPackage {
       speed:              v.speed ?? speed,
       hotspot:            hotspot,
       isPremium:          v.isPremium,
+      premiumTier:        premiumTier,
       dailyQuotaGb:       dailyQuotaGb,
       coverageType:       coverageType,
       supportedCountries: supportedCountries,

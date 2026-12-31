@@ -429,6 +429,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     style: const TextStyle(color: _muted, fontSize: 14)),
                 const SizedBox(height: 4),
                 _badge(pkg.speed, pkg.supplier),
+                if (pkg.premiumTier.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text('⭐ ${pkg.premiumTier}',
+                      style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: _ink)),
+                ],
               ],
             ),
           ),
