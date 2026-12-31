@@ -18,6 +18,33 @@ const _ink = Color(0xFF102D40);
 const _sea = Color(0xFF007876);
 const _muted = Color(0xFF58717B);
 
+// Warna badge jaringan = penanda supplier (tanpa menyebut namanya).
+Color _supplierColor(String supplier) {
+  switch (supplier) {
+    case 'ir':
+      return const Color(0xFF7C3AED); // ungu
+    case 'ec':
+      return const Color(0xFF16A34A); // hijau
+    default:
+      return const Color(0xFF0284C7); // biru
+  }
+}
+
+Widget _badge(String text, String supplier) {
+  final color = _supplierColor(supplier);
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+    decoration: BoxDecoration(
+      color: color.withOpacity(0.12),
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(color: color.withOpacity(0.45)),
+    ),
+    child: Text(text,
+        style:
+            TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color)),
+  );
+}
+
 class CheckoutScreen extends StatefulWidget {
   final EsimPackage package;
   final String countryName;
@@ -400,8 +427,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(height: 4),
                 Text('${pkg.dataLabel} · ${pkg.durationLabel}',
                     style: const TextStyle(color: _muted, fontSize: 14)),
-                Text(pkg.speed,
-                    style: const TextStyle(color: _muted, fontSize: 12)),
+                const SizedBox(height: 4),
+                _badge(pkg.speed, pkg.supplier),
               ],
             ),
           ),
@@ -586,8 +613,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (ok(v.label)) return v.label;
     final operators = v.operators.where(ok).toSet();
     if (operators.isNotEmpty) return operators.join(' / ');
-    final speed = v.speed ?? '';
-    return ok(speed) ? 'Jaringan $speed' : 'Standar';
+    return 'Standar'; // kecepatan sudah tampil di badge
   }
 
   // ── Widget selector varian ─────────────────────────────────────
@@ -713,7 +739,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   style: TextStyle(
                       color: active ? const Color(0xFF006966) : _ink,
                       fontWeight: active ? FontWeight.bold : FontWeight.w600)),
-              const SizedBox(height: 3),
+              const SizedBox(height: 5),
+              _badge((v.speed ?? '').isNotEmpty ? v.speed! : widget.package.speed,
+                  v.supplier),
+              const SizedBox(height: 5),
               Text(_idr.format(v.priceIdr),
                   style: const TextStyle(
                       fontSize: 13,

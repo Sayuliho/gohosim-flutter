@@ -10,6 +10,33 @@ const _ink = Color(0xFF102D40);
 const _sea = Color(0xFF007876);
 const _muted = Color(0xFF58717B);
 
+// Warna badge jaringan = penanda supplier (tanpa menyebut namanya).
+Color _supplierColor(String supplier) {
+  switch (supplier) {
+    case 'ir':
+      return const Color(0xFF7C3AED); // ungu
+    case 'ec':
+      return const Color(0xFF16A34A); // hijau
+    default:
+      return const Color(0xFF0284C7); // biru
+  }
+}
+
+Widget _badge(String text, String supplier) {
+  final color = _supplierColor(supplier);
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+    decoration: BoxDecoration(
+      color: color.withOpacity(0.12),
+      borderRadius: BorderRadius.circular(6),
+      border: Border.all(color: color.withOpacity(0.45)),
+    ),
+    child: Text(text,
+        style:
+            TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color)),
+  );
+}
+
 /// Halaman paket per negara: pilih jenis dan masa aktif, lalu bandingkan semua
 /// kuota beserta harganya dalam satu daftar.
 /// Layar lebar: pilihan di kiri, ringkasan di kanan. HP: satu kolom,
@@ -57,7 +84,7 @@ class _PlanViewState extends State<PlanView> {
   bool _unlimited = false;
   double _size = -1;
   int _days = -1;
-  String? _code; // baris yang dipilih
+  EsimPackage? _sel; // pilihan pembeli
 
   double _sizeOf(EsimPackage p) => p.unlimited ? p.dailyQuotaGb : p.dataGb;
 
@@ -68,20 +95,49 @@ class _PlanViewState extends State<PlanView> {
     return v > 0 ? '${_num(v)} GB/hari' : 'Tanpa batas';
   }
 
-  // Nama jaringan untuk pembeli; kode/nama supplier tidak ditampilkan.
-  String _network(EsimPackage p) {
+  // Nama operator untuk pembeli; kode/nama supplier tidak ditampilkan.
+  String _operators(EsimPackage p) {
     const hidden = {'', 'EC', 'EA', 'IR', 'ESIMCARD', 'ESIM ACCESS', 'IROAMLY'};
-    final names = p.operators
+    return p.operators
         .where((o) => !hidden.contains(o.trim().toUpperCase()))
-        .toSet();
-    return names.isNotEmpty ? names.join(' / ') : p.speed;
+        .toSet()
+        .join(' / ');
   }
 
-  // Urutan daftar: kuota kecil dulu, "Tanpa batas" paling bawah, lalu termurah.
-  int _order(EsimPackage a, EsimPackage b) {
-    double rank(EsimPackage p) => _sizeOf(p) > 0 ? _sizeOf(p) : double.infinity;
-    final bySize = rank(a).compareTo(rank(b));
-    return bySize != 0 ? bySize : a.priceIdr.compareTo(b.priceIdr);
+  String _network(EsimPackage p) {
+    final names = _operators(p);
+    return names.isNotEmpty ? names : p.speed;
+  }
+
+  /// Satu kelompok per kuota. Isinya paket dengan masa aktif yang dipilih,
+  /// ditambah paket yang lebih lama kalau kuota itu tidak ada di hari tersebut
+  /// atau harganya sama/lebih murah. Tiap kelompok diurutkan dari termurah.
+  List<List<EsimPackage>> _groups(List<EsimPackage> pool, int days) {
+    int byPrice(EsimPackage a, EsimPackage b) {
+      final price = a.priceIdr.compareTo(b.priceIdr);
+      return price != 0 ? price : a.durationDays.compareTo(b.durationDays);
+    }
+
+    // "Tanpa batas" (0) diletakkan paling bawah.
+    double rank(double v) => v > 0 ? v : double.infinity;
+    final sizes = pool.map(_sizeOf).toSet().toList()
+      ..sort((a, b) => rank(a).compareTo(rank(b)));
+
+    final result = <List<EsimPackage>>[];
+    for (final size in sizes) {
+      final same = pool.where((p) => _sizeOf(p) == size).toList();
+      final exact = same.where((p) => p.durationDays == days).toList()
+        ..sort(byPrice);
+      final longer = same.where((p) => p.durationDays > days).toList()
+        ..sort(byPrice);
+      final options = [...exact];
+      if (longer.isNotEmpty &&
+          (exact.isEmpty || longer.first.priceIdr <= exact.first.priceIdr)) {
+        options.add(longer.first);
+      }
+      if (options.isNotEmpty) result.add(options..sort(byPrice));
+    }
+    return result;
   }
 
   @override
@@ -99,21 +155,23 @@ class _PlanViewState extends State<PlanView> {
     final days = durations.contains(_days) || pool.isEmpty
         ? _days
         : pool.reduce((a, b) => b.priceIdr < a.priceIdr ? b : a).durationDays;
-    final rows = pool.where((p) => p.durationDays == days).toList()
-      ..sort(_order);
+    final groups = _groups(pool, days);
+    final all = [for (final g in groups) ...g];
     // Pertahankan pilihan; kalau tidak ada, cari kuota yang sama, lalu termurah.
     EsimPackage? selected;
-    if (rows.isNotEmpty) {
-      final sameSize = rows.where((p) => _sizeOf(p) == _size);
-      selected = rows.firstWhere((p) => p.packageCode == _code,
-          orElse: () => sameSize.isNotEmpty
+    if (all.isNotEmpty) {
+      final sameSize = all.where((p) => _sizeOf(p) == _size).toList()
+        ..sort((a, b) => a.priceIdr.compareTo(b.priceIdr));
+      selected = all.contains(_sel)
+          ? _sel
+          : sameSize.isNotEmpty
               ? sameSize.first
-              : rows.reduce((a, b) => b.priceIdr < a.priceIdr ? b : a));
+              : all.reduce((a, b) => b.priceIdr < a.priceIdr ? b : a);
     }
     final EsimPackage? chosen = ready ? selected : null;
     final label = chosen == null
         ? ''
-        : '${_sizeLabel(unlimited, _sizeOf(chosen))} · $days hari';
+        : '${_sizeLabel(unlimited, _sizeOf(chosen))} · ${chosen.durationDays} hari';
 
     Widget body;
     if (widget.loading) {
@@ -162,20 +220,19 @@ class _PlanViewState extends State<PlanView> {
             _wrap([
               if (hasFixed)
                 _choice('Kuota tetap', null, !unlimited,
-                    () => setState(() { _unlimited = false; _code = null; })),
+                    () => setState(() { _unlimited = false; _sel = null; })),
               if (hasUnlimited)
                 _choice('Unlimited', null, unlimited,
-                    () => setState(() { _unlimited = true; _code = null; })),
+                    () => setState(() { _unlimited = true; _sel = null; })),
             ]),
             _heading('Masa aktif'),
             _wrap([
               for (final d in durations)
                 _choice('$d hari', null, d == days,
-                    () => setState(() { _days = d; _code = null; })),
+                    () => setState(() { _days = d; _sel = null; })),
             ]),
             _heading('Pilih kuota'),
-            for (final p in rows)
-              _planRow(p, unlimited, p.packageCode == chosen.packageCode),
+            for (final g in groups) _planGroup(g, unlimited, days, chosen),
             const SizedBox(height: 10),
             TextButton(
               onPressed: () => widget.onDetail(chosen),
@@ -405,59 +462,122 @@ class _PlanViewState extends State<PlanView> {
     );
   }
 
-  Widget _planRow(EsimPackage p, bool unlimited, bool active) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Material(
-          color: active ? const Color(0xFFE6F8F6) : Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-                color: active ? AppTheme.primary : const Color(0xFFD5E1E6),
-                width: 1.5),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: () => setState(() {
-              _code = p.packageCode;
-              _size = _sizeOf(p);
-            }),
+  void _select(EsimPackage p) => setState(() {
+        _sel = p;
+        _size = _sizeOf(p);
+      });
+
+  Widget _radio(bool active, double size) => Icon(
+      active ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+      size: size,
+      color: active ? AppTheme.primary : const Color(0xFFB9C9D0));
+
+  Widget _price(int value, double size) => Text(widget.price(value),
+      style:
+          TextStyle(fontSize: size, fontWeight: FontWeight.bold, color: _sea));
+
+  // Badge jaringan, lalu keterangan singkat di sebelahnya.
+  Widget _details(EsimPackage p, List<String> notes) => Wrap(
+        spacing: 7,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _badge(p.speed, p.supplier),
+          for (final note in notes)
+            if (note.isNotEmpty)
+              Text(note, style: const TextStyle(fontSize: 12, color: _muted)),
+        ],
+      );
+
+  Widget _planGroup(List<EsimPackage> options, bool unlimited, int days,
+      EsimPackage chosen) {
+    final active = options.contains(chosen);
+    final shown = active ? chosen : options.first;
+    final expanded = active && options.length > 1;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: active ? const Color(0xFFE6F8F6) : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+              color: active ? AppTheme.primary : const Color(0xFFD5E1E6),
+              width: 1.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          InkWell(
+            onTap: () => _select(shown),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(children: [
-                Icon(
-                    active
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    size: 20,
-                    color: active ? AppTheme.primary : const Color(0xFFB9C9D0)),
+                _radio(active, 20),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_sizeLabel(unlimited, _sizeOf(p)),
+                      Text(_sizeLabel(unlimited, _sizeOf(shown)),
                           style: const TextStyle(
                               fontWeight: FontWeight.bold, color: _ink)),
-                      Text(
-                          p.hasVariants
-                              ? '${_network(p)} · ada pilihan lain'
-                              : _network(p),
-                          style:
-                              const TextStyle(fontSize: 12, color: _muted)),
+                      const SizedBox(height: 4),
+                      _details(shown, [
+                        if (shown.durationDays != days)
+                          'masa aktif ${shown.durationDays} hari',
+                        _operators(shown),
+                        if (options.length > 1 && !expanded)
+                          '${options.length} pilihan',
+                      ]),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(widget.price(p.priceIdr),
-                    style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: _sea)),
+                _price(shown.priceIdr, 16),
               ]),
             ),
           ),
-        ),
-      );
+          if (expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(46, 0, 10, 10),
+              child: Column(children: [
+                for (final p in options)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Material(
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(
+                            color: p == chosen ? AppTheme.primary : _line),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => _select(p),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 9),
+                          child: Row(children: [
+                            _radio(p == chosen, 17),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: _details(p, [
+                                '${p.durationDays} hari',
+                                _operators(p),
+                              ]),
+                            ),
+                            const SizedBox(width: 8),
+                            _price(p.priceIdr, 14),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+        ]),
+      ),
+    );
+  }
 
   Widget _coverageTabs() => _wrap([
         _choice(widget.countryName, null, !_regional,
