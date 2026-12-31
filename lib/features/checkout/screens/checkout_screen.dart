@@ -625,7 +625,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String _variantName(PackageVariant v) {
     const hidden = {'', 'EC', 'EA', 'IR', 'ESIMCARD', 'ESIM ACCESS', 'IROAMLY'};
     bool ok(String s) => !hidden.contains(s.trim().toUpperCase());
-    if (ok(v.label)) return v.label;
+    // Label yang isinya cuma kecepatan tidak dipakai: sudah ada di badge.
+    final speedOnly = RegExp(r'^[345]G( */ *[345]G)*$').hasMatch(v.label.trim());
+    if (ok(v.label) && !speedOnly) return v.label;
     final operators = v.operators.where(ok).toSet();
     if (operators.isNotEmpty) return operators.join(' / ');
     return 'Standar'; // kecepatan sudah tampil di badge
@@ -645,12 +647,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // Nama operator tanpa kode supplier.
   List<String> _operatorNames(EsimPackage p) {
     const hidden = {'', 'EC', 'EA', 'IR', 'ESIMCARD', 'ESIM ACCESS', 'IROAMLY'};
-    return p.operators
-        .expand((n) => n.split('/'))
-        .map((n) => n.trim())
-        .where((n) => !hidden.contains(n.toUpperCase()))
-        .toSet()
-        .toList();
+    final result = <String, String>{};
+    for (final part in p.operators.expand((n) => n.split('/'))) {
+      var name = part.trim();
+      if (hidden.contains(name.toUpperCase())) continue;
+      if (name.toLowerCase() == 'au') name = 'KDDI';
+      if (name.toUpperCase() == 'SOFTBANK') name = 'SoftBank';
+      result.putIfAbsent(name.toUpperCase(), () => name);
+    }
+    return result.values.toList();
   }
 
   Widget _buildOptionCard() {
