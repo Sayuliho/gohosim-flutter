@@ -10,7 +10,7 @@ const _ink = Color(0xFF102D40);
 const _sea = Color(0xFF007876);
 const _muted = Color(0xFF58717B);
 
-/// Halaman paket per negara: pilih jenis, kuota, masa aktif, lalu lihat ringkasan.
+/// Halaman paket per negara: pilih jenis, masa aktif, kuota, lalu lihat ringkasan.
 /// Layar lebar: pilihan di kiri, ringkasan di kanan. HP: satu kolom,
 /// harga dan tombol beli menempel di bawah.
 class PlanView extends StatefulWidget {
@@ -80,13 +80,13 @@ class _PlanViewState extends State<PlanView> {
     final hasUnlimited = widget.packages.any((p) => p.unlimited);
     final unlimited = (_unlimited && hasUnlimited) || !hasFixed;
     final pool = widget.packages.where((p) => p.unlimited == unlimited).toList();
-    final sizes = pool.map(_sizeOf).toSet().toList()..sort();
-    final size = sizes.contains(_size) || sizes.isEmpty ? _size : sizes.first;
-    final inSize = pool.where((p) => _sizeOf(p) == size).toList();
-    final durations = inSize.map((p) => p.durationDays).toSet().toList()..sort();
+    final durations = pool.map((p) => p.durationDays).toSet().toList()..sort();
     final days =
         durations.contains(_days) || durations.isEmpty ? _days : durations.first;
-    final options = inSize.where((p) => p.durationDays == days).toList()
+    final inDays = pool.where((p) => p.durationDays == days).toList();
+    final sizes = inDays.map(_sizeOf).toSet().toList()..sort();
+    final size = sizes.contains(_size) || sizes.isEmpty ? _size : sizes.first;
+    final options = inDays.where((p) => _sizeOf(p) == size).toList()
       ..sort((a, b) => a.priceIdr.compareTo(b.priceIdr));
     final pick = _pick < options.length ? _pick : 0;
     final EsimPackage? chosen =
@@ -144,17 +144,18 @@ class _PlanViewState extends State<PlanView> {
                 _choice('Unlimited', null, unlimited,
                     () => setState(() { _unlimited = true; _pick = 0; })),
             ]),
-            _heading('Kuota'),
-            _wrap([
-              for (final s in sizes)
-                _choice(_sizeLabel(unlimited, s), null, s == size,
-                    () => setState(() { _size = s; _pick = 0; })),
-            ]),
             _heading('Masa aktif'),
             _wrap([
               for (final d in durations)
-                _choice('$d hari', widget.price(_cheapest(inSize, d)), d == days,
+                _choice('$d hari', null, d == days,
                     () => setState(() { _days = d; _pick = 0; })),
+            ]),
+            _heading('Kuota'),
+            _wrap([
+              for (final s in sizes)
+                _choice(_sizeLabel(unlimited, s),
+                    widget.price(_cheapest(inDays, s)), s == size,
+                    () => setState(() { _size = s; _pick = 0; })),
             ]),
             if (options.length > 1) ...[
               _heading('Pilihan jaringan'),
@@ -256,8 +257,8 @@ class _PlanViewState extends State<PlanView> {
     );
   }
 
-  int _cheapest(List<EsimPackage> list, int days) => list
-      .where((p) => p.durationDays == days)
+  int _cheapest(List<EsimPackage> list, double size) => list
+      .where((p) => _sizeOf(p) == size)
       .map((p) => p.priceIdr)
       .reduce((a, b) => a < b ? a : b);
 
