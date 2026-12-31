@@ -188,16 +188,27 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
   bool get _isDesktopWeb =>
       kIsWeb && defaultTargetPlatform != TargetPlatform.iOS && defaultTargetPlatform != TargetPlatform.android;
 
+  // Web: ke halaman pertama di gohosim.com. Aplikasi: beranda.
+  void _goHome() {
+    if (kIsWeb) {
+      launchUrl(Uri.parse('https://gohosim.com/'), webOnlyWindowName: '_self');
+    } else {
+      context.go('/home');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
       appBar: AppBar(
         title: const Text('Pesanan'),
+        titleTextStyle: const TextStyle(
+            color: Colors.black87, fontSize: 18, fontWeight: FontWeight.w600),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0.5,
-        leading: IconButton(icon: const Icon(Icons.home_outlined), onPressed: () => context.go('/home')),
+        leading: IconButton(icon: const Icon(Icons.home_outlined), onPressed: _goHome),
       ),
       body: Center(
         child: ConstrainedBox(
