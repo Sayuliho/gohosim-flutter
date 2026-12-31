@@ -51,7 +51,8 @@ class PlanView extends StatefulWidget {
   final int bundleCount;
   final Widget bundles;
   final String Function(int) price;
-  final void Function(EsimPackage) onBuy;
+  /// Paket terpilih beserta pilihan lain untuk kuota yang sama.
+  final void Function(EsimPackage, List<EsimPackage>) onBuy;
   final void Function(EsimPackage) onDetail;
   final VoidCallback onRetry;
   final VoidCallback onHome;
@@ -85,7 +86,6 @@ class _PlanViewState extends State<PlanView> {
   double _size = -1;
   int _days = -1;
   EsimPackage? _sel; // pilihan pembeli
-  double? _open; // kuota yang pilihannya sedang dibuka
 
   double _sizeOf(EsimPackage p) => p.unlimited ? p.dailyQuotaGb : p.dataGb;
 
@@ -167,7 +167,8 @@ class _PlanViewState extends State<PlanView> {
         ? _days
         : pool.reduce((a, b) => b.priceIdr < a.priceIdr ? b : a).durationDays;
     final groups = _groups(pool, days);
-    final all = [for (final g in groups) ...g];
+    // Daftar hanya menampilkan yang termurah; pilihan lain ada di checkout.
+    final all = [for (final g in groups) g.first];
     // Pertahankan pilihan; kalau tidak ada, cari kuota yang sama, lalu termurah.
     EsimPackage? selected;
     if (all.isNotEmpty) {
@@ -180,6 +181,9 @@ class _PlanViewState extends State<PlanView> {
               : all.reduce((a, b) => b.priceIdr < a.priceIdr ? b : a);
     }
     final EsimPackage? chosen = ready ? selected : null;
+    final options = chosen == null
+        ? <EsimPackage>[]
+        : groups.firstWhere((g) => g.first == chosen);
     final label = chosen == null
         ? ''
         : '${_sizeLabel(unlimited, _sizeOf(chosen))} · ${chosen.durationDays} hari';
@@ -231,19 +235,19 @@ class _PlanViewState extends State<PlanView> {
             _wrap([
               if (hasFixed)
                 _choice('Kuota tetap', null, !unlimited,
-                    () => setState(() { _unlimited = false; _sel = null; _open = null; })),
+                    () => setState(() { _unlimited = false; _sel = null; })),
               if (hasUnlimited)
                 _choice('Unlimited', null, unlimited,
-                    () => setState(() { _unlimited = true; _sel = null; _open = null; })),
+                    () => setState(() { _unlimited = true; _sel = null; })),
             ]),
             _heading('Masa aktif'),
             _wrap([
               for (final d in durations)
                 _choice('$d hari', null, d == days,
-                    () => setState(() { _days = d; _sel = null; _open = null; })),
+                    () => setState(() { _days = d; _sel = null; })),
             ]),
             _heading('Pilih kuota'),
-            for (final g in groups) _planGroup(g, unlimited, chosen),
+            for (final g in groups) _planRow(g.first, unlimited, chosen),
           ],
         ],
       ));
@@ -277,7 +281,7 @@ class _PlanViewState extends State<PlanView> {
                 ]),
                 if (wide) ...[
                   const SizedBox(height: 14),
-                  _buyButton(chosen),
+                  _buyButton(chosen, options),
                 ],
                 const SizedBox(height: 12),
                 const Text(
@@ -322,7 +326,7 @@ class _PlanViewState extends State<PlanView> {
         ]),
       ),
       bottomNavigationBar: !wide && !_regional && chosen != null
-          ? _bottomBar(chosen, label)
+          ? _bottomBar(chosen, options, label)
           : null,
     );
   }
@@ -483,19 +487,6 @@ class _PlanViewState extends State<PlanView> {
       style:
           TextStyle(fontSize: size, fontWeight: FontWeight.bold, color: _sea));
 
-  // Badge jaringan, lalu keterangan singkat di sebelahnya.
-  Widget _details(EsimPackage p, List<String> notes) => Wrap(
-        spacing: 7,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          _badge(p.speed, p.supplier),
-          for (final note in notes)
-            if (note.isNotEmpty)
-              Text(note, style: const TextStyle(fontSize: 12, color: _muted)),
-        ],
-      );
-
   Widget _detailLink(EsimPackage p) => InkWell(
         onTap: () => _showDetail(p),
         borderRadius: BorderRadius.circular(8),
@@ -575,13 +566,8 @@ class _PlanViewState extends State<PlanView> {
     );
   }
 
-  Widget _planGroup(
-      List<EsimPackage> options, bool unlimited, EsimPackage chosen) {
-    final active = options.contains(chosen);
-    final shown = active ? chosen : options.first;
-    final size = _sizeOf(options.first);
-    // Pilihan baru terlihat setelah barisnya diklik.
-    final expanded = active && options.length > 1 && _open == size;
+  Widget _planRow(EsimPackage p, bool unlimited, EsimPackage chosen) {
+    final active = p == chosen;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
@@ -593,116 +579,39 @@ class _PlanViewState extends State<PlanView> {
               width: 1.5),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Column(children: [
-          InkWell(
-            onTap: () {
-              _select(shown);
-              setState(() => _open = expanded ? null : size);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(children: [
-                _radio(active, 20),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_sizeLabel(unlimited, _sizeOf(shown)),
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold, color: _ink)),
-                      const SizedBox(height: 4),
-                      Row(mainAxisSize: MainAxisSize.min, children: [
-                        _badge(shown.speed, shown.supplier),
-                        // Panah: ada lebih dari satu pilihan di baris ini.
-                        if (options.length > 1) ...[
-                          const SizedBox(width: 4),
-                          Icon(
-                              expanded
-                                  ? Icons.keyboard_arrow_up
-                                  : Icons.keyboard_arrow_down,
-                              size: 20,
-                              color: _muted),
-                        ],
-                      ]),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+        child: InkWell(
+          onTap: () => _select(p),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(children: [
+              _radio(active, 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _price(shown.priceIdr, 16),
-                    _detailLink(shown),
+                    Text(_sizeLabel(unlimited, _sizeOf(p)),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, color: _ink)),
+                    const SizedBox(height: 4),
+                    _badge(p.speed, p.supplier),
                   ],
                 ),
-              ]),
-            ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _price(p.priceIdr, 16),
+                  _detailLink(p),
+                ],
+              ),
+            ]),
           ),
-          if (expanded)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(46, 0, 14, 14),
-              child: LayoutBuilder(builder: (_, box) {
-                final columns = box.maxWidth >= 480 ? 3 : 2;
-                final width = (box.maxWidth - 9 * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: 9,
-                  runSpacing: 9,
-                  children: [
-                    for (final p in options)
-                      SizedBox(
-                          width: width,
-                          child: _optionBox(p, p == chosen,
-                              options.any((o) => o.premiumTier.isNotEmpty))),
-                  ],
-                );
-              }),
-            ),
-        ]),
+        ),
       ),
     );
   }
-
-  Widget _optionBox(EsimPackage p, bool active, bool compare) => Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-              color: active ? AppTheme.primary : const Color(0xFFD5E1E6),
-              width: active ? 2 : 1),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => _select(p),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _details(p, ['${p.durationDays} hari']),
-                if (compare) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                      p.premiumTier.isNotEmpty
-                          ? '⭐ ${p.premiumTier}'
-                          : 'Standar',
-                      style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: _ink)),
-                ],
-                const SizedBox(height: 6),
-                Row(children: [
-                  Expanded(child: _price(p.priceIdr, 15)),
-                  _detailLink(p),
-                ]),
-              ],
-            ),
-          ),
-        ),
-      );
 
   Widget _coverageTabs() => _wrap([
         _choice(widget.countryName, null, !_regional,
@@ -725,8 +634,9 @@ class _PlanViewState extends State<PlanView> {
         ]),
       );
 
-  Widget _buyButton(EsimPackage p) => ElevatedButton(
-        onPressed: () => widget.onBuy(p),
+  Widget _buyButton(EsimPackage p, List<EsimPackage> options) =>
+      ElevatedButton(
+        onPressed: () => widget.onBuy(p, options),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppTheme.cta,
           foregroundColor: Colors.white,
@@ -738,7 +648,8 @@ class _PlanViewState extends State<PlanView> {
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
       );
 
-  Widget _bottomBar(EsimPackage p, String label) => Container(
+  Widget _bottomBar(
+          EsimPackage p, List<EsimPackage> options, String label) => Container(
         decoration: const BoxDecoration(
           color: Colors.white,
           border: Border(top: BorderSide(color: _line)),
@@ -763,7 +674,7 @@ class _PlanViewState extends State<PlanView> {
                   ],
                 ),
               ),
-              _buyButton(p),
+              _buyButton(p, options),
             ]),
           ),
         ),

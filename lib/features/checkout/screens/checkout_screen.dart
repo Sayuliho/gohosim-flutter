@@ -48,8 +48,15 @@ Widget _badge(String text, String supplier) {
 class CheckoutScreen extends StatefulWidget {
   final EsimPackage package;
   final String countryName;
+  /// Paket lain untuk kuota yang sama; pembeli memilihnya di halaman ini.
+  final List<EsimPackage> options;
 
-  const CheckoutScreen({super.key, required this.package, required this.countryName});
+  const CheckoutScreen({
+    super.key,
+    required this.package,
+    required this.countryName,
+    this.options = const [],
+  });
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -66,7 +73,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _promoValid = false;
   int _discount    = 0;
 
-  // ── Varian yang dipilih user (null = default / paket utama) ──
+  // Paket dan varian yang dipilih pembeli (varian null = paket tanpa varian).
+  late EsimPackage _selPkg;
   PackageVariant? _selectedVariant;
 
   final _idr = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
@@ -74,6 +82,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void initState() {
     super.initState();
+    _selPkg = widget.package;
     // Langsung set ke variant default jika ada
     if (widget.package.hasVariants) {
       _selectedVariant = widget.package.variants.firstWhere(
@@ -100,9 +109,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   /// Paket efektif yang akan di-checkout (merge dengan varian jika ada)
   EsimPackage get _effectivePkg {
     if (_selectedVariant != null) {
-      return widget.package.withVariant(_selectedVariant!);
+      return _selPkg.withVariant(_selectedVariant!);
     }
-    return widget.package;
+    return _selPkg;
   }
 
   int get _finalPrice => (_effectivePkg.priceIdr - _discount).clamp(0, _effectivePkg.priceIdr);
@@ -121,7 +130,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'support_topup_type': pkg.topup ? 2 : 0,
       // kirim info varian ke backend untuk logging
       if (_selectedVariant != null) ...{
-        'variant_type':  widget.package.variantType,
+        'variant_type':  _selPkg.variantType,
         'variant_label': _selectedVariant!.label,
         'is_premium':    _selectedVariant!.isPremium,
       },
@@ -263,10 +272,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     // Kiri (atau atas di HP): paket, pilihan operator, data pembeli.
     final details = <Widget>[
       _packageCard(pkg),
-      if (widget.package.hasVariants) ...[
-        const SizedBox(height: 14),
-        _buildVariantSelector(),
-      ],
+      const SizedBox(height: 14),
+      _buildOptionCard(),
       if (guest) ...[
         const SizedBox(height: 14),
         _buyerCard(),
@@ -624,69 +631,99 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return 'Standar'; // kecepatan sudah tampil di badge
   }
 
-  // ── Widget selector varian ─────────────────────────────────────
-  Widget _buildVariantSelector() {
-    final variants = widget.package.variants;
-    final selected = _selectedVariant;
+  // ── Pilihan paket/operator + keterangannya ────────────────────
+  List<(EsimPackage, PackageVariant?)> get _choices => [
+        for (final p in widget.options.isEmpty
+            ? [widget.package]
+            : widget.options)
+          if (p.hasVariants)
+            for (final v in p.variants) (p, v)
+          else
+            (p, null),
+      ];
 
-    // Label section header
-    final String sectionTitle;
-    switch (widget.package.variantType) {
-      case 'speed':
-        sectionTitle = 'Pilih Kecepatan';
-        break;
-      case 'operator':
-        sectionTitle = 'Pilih Operator';
-        break;
-      case 'premium':
-        sectionTitle = 'Pilihan Paket';
-        break;
-      default:
-        sectionTitle = 'Pilih Varian';
+  // Nama operator tanpa kode supplier.
+  List<String> _operatorNames(EsimPackage p) {
+    const hidden = {'', 'EC', 'EA', 'IR', 'ESIMCARD', 'ESIM ACCESS', 'IROAMLY'};
+    return p.operators
+        .expand((n) => n.split('/'))
+        .map((n) => n.trim())
+        .where((n) => !hidden.contains(n.toUpperCase()))
+        .toSet()
+        .toList();
+  }
+
+  Widget _buildOptionCard() {
+    final choices = _choices;
+    final pkg = _effectivePkg;
+    final variant = _selectedVariant;
+    final operators = _operatorNames(pkg);
+    final daysDiffer =
+        choices.map((c) => c.$1.durationDays).toSet().length > 1;
+
+    final String title;
+    if (choices.length == 1) {
+      title = 'Info paket';
+    } else if (widget.options.length <= 1 &&
+        widget.package.variantType == 'speed') {
+      title = 'Pilih Kecepatan';
+    } else if (widget.options.length <= 1 &&
+        widget.package.variantType == 'operator') {
+      title = 'Pilih Operator';
+    } else {
+      title = 'Pilih paket';
     }
 
     return _card(Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _cardTitle(sectionTitle),
+        _cardTitle(title),
         const SizedBox(height: 12),
-        // Turun ke baris berikutnya kalau tidak muat, supaya harga tidak terpotong.
-        LayoutBuilder(builder: (_, box) {
-          final columns = box.maxWidth >= 520 ? 3 : 2;
-          final width = (box.maxWidth - 10 * (columns - 1)) / columns;
-          return Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (final v in variants)
-                SizedBox(width: width, child: _buildVariantChip(v)),
-            ],
-          );
-        }),
-        // Info detail varian yang dipilih
-        if (selected != null) ...[
-          // Top-up badge
-          if (kTopupEnabled) ...[
-            const SizedBox(height: 12),
-            Text(selected.canTopup ? '✅ Bisa Top Up' : '❌ Tidak Bisa Top Up',
-                style: const TextStyle(fontSize: 12, color: _muted)),
-          ],
-          // Jaringan / operator
-          if (selected.operators.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _info(Icons.cell_tower_outlined,
-                'Jaringan: ${selected.operators.toSet().join(' · ')}'),
-          ],
-          // Speed info
-          if ((selected.speed ?? '').isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _info(Icons.signal_cellular_alt, 'Kecepatan: ${selected.speed}'),
-          ],
+        if (choices.length > 1) ...[
+          // Turun ke baris berikutnya kalau tidak muat, supaya harga tidak terpotong.
+          LayoutBuilder(builder: (_, box) {
+            final columns = box.maxWidth >= 520 ? 3 : 2;
+            final width = (box.maxWidth - 10 * (columns - 1)) / columns;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final c in choices)
+                  SizedBox(
+                      width: width,
+                      child: _buildChoiceChip(c.$1, c.$2, daysDiffer)),
+              ],
+            );
+          }),
+          const SizedBox(height: 14),
+        ],
+        if (operators.isNotEmpty) ...[
+          _info(Icons.cell_tower_outlined, 'Jaringan: ${operators.join(' · ')}'),
+          const SizedBox(height: 8),
+        ],
+        _info(Icons.signal_cellular_alt, 'Kecepatan: ${pkg.speed}'),
+        const SizedBox(height: 8),
+        _info(Icons.event_outlined, 'Masa aktif: ${pkg.durationDays} hari'),
+        const SizedBox(height: 8),
+        _info(Icons.wifi_tethering,
+            'Hotspot: ${pkg.hotspot ? 'Bisa' : 'Tidak'}'),
+        if (pkg.premiumTier.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _info(Icons.star_outline, 'Premium: ${pkg.premiumTier}'),
+        ],
+        if (pkg.fup.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _info(Icons.speed_outlined, 'Batas wajar (FUP): ${pkg.fup}'),
+        ],
+        if (kTopupEnabled && variant != null) ...[
+          const SizedBox(height: 12),
+          Text(variant.canTopup ? '✅ Bisa Top Up' : '❌ Tidak Bisa Top Up',
+              style: const TextStyle(fontSize: 12, color: _muted)),
         ],
         // Info premium tier
-        if (selected != null &&
-            selected.isPremium &&
-            selected.premiumNote != null) ...[
+        if (variant != null &&
+            variant.isPremium &&
+            variant.premiumNote != null) ...[
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -695,7 +732,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.amber.withOpacity(0.4)),
             ),
-            child: Text(selected.premiumNote!,
+            child: Text(variant.premiumNote!,
                 style: const TextStyle(fontSize: 12, color: Color(0xFF7A5C00))),
           ),
         ],
@@ -715,8 +752,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ],
       );
 
-  Widget _buildVariantChip(PackageVariant v) {
-    final active = _selectedVariant?.code == v.code;
+  Widget _buildChoiceChip(EsimPackage p, PackageVariant? v, bool showDays) {
+    final active =
+        identical(_selPkg, p) && _selectedVariant?.code == v?.code;
+    final item = v == null ? p : p.withVariant(v);
+    final operators = _operatorNames(item);
+    final String name;
+    if (v != null) {
+      name = '${v.isPremium ? '⭐ ' : ''}${_variantName(v)}';
+    } else if (p.premiumTier.isNotEmpty) {
+      name = '⭐ ${p.premiumTier}';
+    } else {
+      name = operators.isEmpty ? 'Standar' : operators.join(' / ');
+    }
 
     return Material(
       color: active ? const Color(0xFFE6F8F6) : Colors.white,
@@ -730,6 +778,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         borderRadius: BorderRadius.circular(12),
         onTap: () {
           setState(() {
+            _selPkg = p;
             _selectedVariant = v;
             _discount = 0;
             _promoValid = false;
@@ -743,15 +792,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('${v.isPremium ? '⭐ ' : ''}${_variantName(v)}',
+              Text(name,
                   style: TextStyle(
                       color: active ? const Color(0xFF006966) : _ink,
                       fontWeight: active ? FontWeight.bold : FontWeight.w600)),
               const SizedBox(height: 5),
-              _badge((v.speed ?? '').isNotEmpty ? v.speed! : widget.package.speed,
-                  v.supplier),
+              _badge(item.speed, item.supplier),
+              if (showDays) ...[
+                const SizedBox(height: 4),
+                Text('${p.durationDays} hari',
+                    style: const TextStyle(fontSize: 12, color: _muted)),
+              ],
               const SizedBox(height: 5),
-              Text(_idr.format(v.priceIdr),
+              Text(_idr.format(item.priceIdr),
                   style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,

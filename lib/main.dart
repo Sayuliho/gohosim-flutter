@@ -137,7 +137,9 @@ final _router = GoRouter(
         final pkg   = extra?['package'] as EsimPackage?;
         final name  = extra?['countryName'] as String? ?? '';
         if (pkg == null) return const HomeScreen(); // fallback
-        return CheckoutScreen(package: pkg, countryName: name);
+        final options = extra?['options'] as List<EsimPackage>? ?? const [];
+        return CheckoutScreen(
+            package: pkg, options: options, countryName: name);
       },
     ),
   ],

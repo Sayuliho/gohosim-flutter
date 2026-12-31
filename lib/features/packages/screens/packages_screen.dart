@@ -205,8 +205,11 @@ class _PackagesScreenState extends State<PackagesScreen> {
           countryName: widget.countryName,
         ),
         price: (v) => _idr.format(v),
-        onBuy: (p) => context.push('/checkout',
-            extra: {'package': p, 'countryName': widget.countryName}),
+        onBuy: (p, options) => context.push('/checkout', extra: {
+          'package': p,
+          'options': options,
+          'countryName': widget.countryName,
+        }),
         onDetail: (p) => context.push('/package-detail',
             extra: {'package': p, 'countryName': widget.countryName}),
         onRetry: () => provider.fetchPackages(widget.countryCode),
