@@ -533,8 +533,8 @@ class _PlanViewState extends State<PlanView> {
                         _operators(shown),
                         if (options.length > 1)
                           expanded
-                              ? 'tutup pilihan ▴'
-                              : '${options.length} pilihan ▾',
+                              ? 'ketuk untuk menutup'
+                              : '${options.length} pilihan harga',
                       ]),
                     ],
                   ),
@@ -545,8 +545,9 @@ class _PlanViewState extends State<PlanView> {
             ),
           ),
           if (expanded)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(46, 0, 14, 14),
               child: LayoutBuilder(builder: (_, box) {
                 final columns = box.maxWidth >= 480 ? 3 : 2;
                 final width = (box.maxWidth - 9 * (columns - 1)) / columns;
